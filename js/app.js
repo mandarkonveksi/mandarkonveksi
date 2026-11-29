@@ -361,7 +361,7 @@ function cetakHtml(html, judul) {
   doc.close();
   setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('Browser memblokir cetak. Gunakan tombol Unduh PDF.', 'galat'); } }, 600);
 }
-const CSS_CETAK = `.nota{padding:0}.kop{display:flex;justify-content:space-between;gap:16px;border-bottom:2px solid #EEF2FF;padding-bottom:12px}.kop h2{color:#4F46E5;margin:0;font-size:20px}.kecil{color:#6B7280}table{width:100%;border-collapse:collapse;margin-top:10px}th{background:#EEF2FF;font-size:10px;text-align:left;padding:6px;color:#3730A3}td{padding:7px 6px;border-bottom:1px solid #eee;vertical-align:top}.n{text-align:right}.uk{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.uk span{background:#F4F3FF;border-radius:5px;padding:1px 5px;font-size:10px;font-weight:700}.total td{border:0;padding:3px 6px}.qr{width:96px;height:96px}.qr img{width:100%}.cap-lunas{display:inline-block;border:3px dashed #10B981;color:#10B981;font-weight:900;padding:3px 10px;border-radius:8px;letter-spacing:.1em}.cap-lunas.belum{border-color:#F59E0B;color:#B45309}h1{font-size:18px;color:#4F46E5}`;
+const CSS_CETAK = `.nota{padding:0}.kop{display:flex;justify-content:space-between;gap:16px;border-bottom:2px solid #EEF2FF;padding-bottom:12px}.kop h2{color:#4F46E5;margin:0;font-size:20px}.kecil{color:#6B7280}table{width:100%;border-collapse:collapse;margin-top:10px}th{background:#EEF2FF;font-size:10px;text-align:left;padding:6px;color:#3730A3}td{padding:7px 6px;border-bottom:1px solid #eee;vertical-align:top}.n{text-align:right}.uk{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.uk span{background:#F4F3FF;border-radius:5px;padding:1px 5px;font-size:10px;font-weight:700}.total td{border:0;padding:3px 6px}.qr{width:96px;height:96px}.qr img{width:100%}.cap-lunas{display:inline-block;border:3px dashed #10B981;color:#10B981;font-weight:900;padding:3px 10px;border-radius:8px;letter-spacing:.1em}.cap-lunas.belum{border-color:#F59E0B;color:#B45309}h1{font-size:18px;color:#4F46E5}.logo-nota{max-height:58px;max-width:150px;object-fit:contain}`;
 
 // ---------------- 6. LIBRARY ASINKRON (Chart.js & QR) ----------------
 // (Skrip CDN dimuat async; fungsi di bawah menunggu hingga library siap.)
@@ -381,6 +381,14 @@ function qrDataUrl(teks) {
 function simpanToken(t) { try { if (t) sessionStorage.setItem('mk_token', t); else sessionStorage.removeItem('mk_token'); } catch (e) { } }
 function ambilToken() { try { return sessionStorage.getItem('mk_token'); } catch (e) { return null; } }
 
+/** Logo usaha: hasil unggah (LOGO_DATA) diutamakan, lalu URL https. */
+function logoUsaha(p) {
+  p = p || Object.assign({}, PUBLIK, S.set || {});
+  if (p.LOGO_DATA && /^data:image\//.test(p.LOGO_DATA)) return p.LOGO_DATA;
+  if (p.LOGO_URL && /^https:\/\//.test(p.LOGO_URL)) return p.LOGO_URL;
+  return '';
+}
+
 function terapkanMerek() {
   const p = Object.assign({}, PUBLIK, S.set || {});
   const nama = p.NAMA_USAHA || 'MANDAR KONVEKSI';
@@ -391,10 +399,10 @@ function terapkanMerek() {
   $('#sbSub').textContent = kata.slice(1).join(' ') || 'KONVEKSI';
   $('#tbNama').textContent = kata[0];
   document.title = nama;
-  if (p.LOGO_URL && /^https:\/\//.test(p.LOGO_URL)) {
-    const img = `<img src="${esc(p.LOGO_URL)}" alt="Logo ${esc(nama)}" referrerpolicy="no-referrer">`;
-    $('#loginLogo').innerHTML = img; $('#sbLogo').innerHTML = img;
-  }
+  const logo = logoUsaha(p);
+  const ikonBawaan = ic('checkroom', 'isi');
+  $('#loginLogo').innerHTML = logo ? `<img src="${esc(logo)}" alt="Logo ${esc(nama)}" referrerpolicy="no-referrer" style="object-fit:contain;background:#fff">` : `<span class="ms isi" style="font-size:34px">checkroom</span>`;
+  $('#sbLogo').innerHTML = logo ? `<img src="${esc(logo)}" alt="Logo ${esc(nama)}" referrerpolicy="no-referrer" style="object-fit:contain;background:#fff">` : ikonBawaan;
 }
 
 function tampilkanLogin(pesan) {
@@ -1372,6 +1380,7 @@ HAL['pesanan-detail'] = {
         <div class="kumpulan-btn">
           ${p.hp ? `<a class="btn btn-sekunder" href="${esc(linkWa(o))}" target="_blank" rel="noopener">${ic('chat')} Kirim WA</a>` : ''}
           ${bayarOk ? `<button class="btn btn-sekunder" id="dpBayar">${ic('account_balance_wallet')} Catat Pembayaran</button>` : ''}
+          <button class="btn btn-sekunder" id="dpStruk" title="Cetak ke printer thermal Bluetooth 58/80 mm">${ic('receipt')} Struk</button>
           <button class="btn btn-primer" id="dpCetak">${ic('print')} Cetak Nota</button>
           <button class="btn btn-sekunder btn-ikon" id="dpLain" aria-label="Aksi lain">${ic('more_vert')}</button>
         </div></div>
@@ -1411,6 +1420,7 @@ HAL['pesanan-detail'] = {
     on('#dpBayar', () => formBayar(o.no));
     on('#dpBayar2', () => formBayar(o.no));
     on('#dpCetak', () => cetakHtml(htmlNota(o, false), 'Nota ' + o.no));
+    on('#dpStruk', () => bukaStruk(o));
     on('#dpAlokasi', e => denganTombol(e.currentTarget, async () => { const d = await server('alokasiUlangPesanan', o.no, kunci()); terima(d); renderUlang(); toast(ppPesanan(d.pesanan) ? 'Sebagian dicadangkan; sisa ' + ppPesanan(d.pesanan) + ' pcs tetap menunggu produksi.' : 'Semua item kini tercadang.'); }).catch(() => { }));
     on('#dpLain', () => menuPesanan(o));
     el.querySelectorAll('[data-bukti]').forEach(b => b.onclick = () => pratinjauBerkas(b.dataset.bukti, 'Bukti pembayaran'));
@@ -1548,10 +1558,13 @@ function terbilang(n) {
   return t.charAt(0).toUpperCase() + t.slice(1) + ' rupiah';
 }
 
-/** Dokumen nota (dipakai di layar & untuk cetak). */
-function htmlNota(o, layar) {
-  const set = S.set || {};
-  const p = S.pelanggan[o.pel] || { nama: '—' };
+/** Dokumen nota (dipakai di layar, cetak, dan pratinjau pengaturan). setTimpa = pengaturan sementara untuk pratinjau. */
+function htmlNota(o, layar, setTimpa) {
+  const set = Object.assign({}, S.set || {}, setTimpa || {});
+  const aksen = /^#[0-9A-Fa-f]{6}$/.test(String(set.NOTA_WARNA || '')) ? set.NOTA_WARNA : '#4F46E5';
+  const logo = logoUsaha(set);
+  const tampilQr = set.NOTA_TAMPIL_QR !== 'tidak', tampilTtd = set.NOTA_TAMPIL_TTD !== 'tidak';
+  const p = S.pelanggan[o.pel] || o._pel || { nama: '—' };
   const grup = {};
   o.items.forEach(it => {
     const s = parseSku(it.sku), k = s.k + '-' + s.w + '-' + it.harga;
@@ -1561,25 +1574,27 @@ function htmlNota(o, layar) {
   const sub = o.items.reduce((a, x) => a + x.sub, 0);
   const lunas = o.sisa <= 0 && o.status !== 'BATAL';
   const qr = window.qrcode ? `<img src="${qrDataUrl(teksQr(o))}" alt="QR verifikasi">` : '';
-  return `<div class="nota ${layar ? '' : ''}">
-    <div class="kop"><div><h2>${esc(set.NAMA_USAHA || 'MANDAR KONVEKSI')}</h2><div class="kecil">${esc(set.TAGLINE || '')}<br>${esc(set.ALAMAT || '')}<br>WA: ${esc(set.NO_HP_USAHA || '')}</div></div>
-      <div style="text-align:right"><b style="color:#4F46E5;letter-spacing:.08em">NOTA PENJUALAN</b><div style="font-size:18px;font-weight:800">#${esc(o.no)}</div><div class="kecil">Tanggal: ${tgl(o.tgl)}${o.deadline ? '<br>Jatuh tempo kirim: ' + tgl(o.deadline) : ''}</div>
+  return `<div class="nota" style="--aksen:${aksen}">
+    <div class="kop" style="border-bottom-color:${aksen}33"><div style="display:flex;gap:12px;align-items:center">${logo ? `<img class="logo-nota" src="${esc(logo)}" alt="Logo" referrerpolicy="no-referrer">` : ''}<div><h2 style="color:${aksen}">${esc(set.NAMA_USAHA || 'MANDAR KONVEKSI')}</h2><div class="kecil">${esc(set.TAGLINE || '')}${set.TAGLINE ? '<br>' : ''}${esc(set.ALAMAT || '')}${set.NO_HP_USAHA ? '<br>WA: ' + esc(set.NO_HP_USAHA) : ''}</div></div></div>
+      <div style="text-align:right"><b style="color:${aksen};letter-spacing:.08em">${esc(set.NOTA_JUDUL || 'NOTA PENJUALAN')}</b><div style="font-size:18px;font-weight:800">#${esc(o.no)}</div><div class="kecil">Tanggal: ${tgl(o.tgl)}${o.deadline ? '<br>Jatuh tempo kirim: ' + tgl(o.deadline) : ''}</div>
         <div style="margin-top:6px"><span class="cap-lunas ${lunas ? '' : 'belum'}">${o.status === 'BATAL' ? 'BATAL' : lunas ? 'LUNAS' : o.dibayar > 0 ? 'DP ' + persen(o.dibayar / (o.total || 1), 0) : 'BELUM BAYAR'}</span></div></div></div>
     <div style="margin-top:12px;background:#F8F7FF;border-radius:12px;padding:10px 12px"><div class="kecil" style="font-weight:700;letter-spacing:.06em">DITUJUKAN KEPADA</div><b style="font-size:15px">${esc(p.nama)}</b><div class="kecil">${esc([p.hp, p.alamat].filter(Boolean).join(' · '))}</div></div>
-    <table><thead><tr><th>No</th><th>Deskripsi & rincian ukuran</th><th class="n" style="text-align:right">Qty</th><th class="n" style="text-align:right">Harga</th><th class="n" style="text-align:right">Total</th></tr></thead><tbody>
+    <table><thead><tr><th style="color:${aksen}">No</th><th style="color:${aksen}">Deskripsi & rincian ukuran</th><th class="n" style="text-align:right;color:${aksen}">Qty</th><th class="n" style="text-align:right;color:${aksen}">Harga</th><th class="n" style="text-align:right;color:${aksen}">Total</th></tr></thead><tbody>
       ${Object.values(grup).map((g, i) => `<tr><td>${i + 1}</td><td><b>Kaos ${esc(namaKat(g.k))} — ${esc(g.w)} ${esc(namaWarna(g.w))}</b><div class="uk">${g.uk.map(x => `<span>${esc(x)}</span>`).join('')}</div></td><td class="n" style="text-align:right">${ang(g.qty)}</td><td class="n" style="text-align:right">${rp(g.harga)}</td><td class="n" style="text-align:right"><b>${rp(g.sub)}</b></td></tr>`).join('')}
     </tbody></table>
     <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:12px">
-      <div style="flex:1;min-width:200px"><div class="kecil" style="font-weight:700">TERBILANG</div><i>"${esc(terbilang(o.total))}"</i></div>
+      <div style="flex:1;min-width:200px"><div class="kecil" style="font-weight:700">TERBILANG</div><i>"${esc(terbilang(o.total))}"</i>
+        ${set.NOTA_REKENING ? `<div style="margin-top:10px;background:#F8F7FF;border-radius:10px;padding:8px 10px;border-left:3px solid ${aksen}"><div class="kecil" style="font-weight:700;letter-spacing:.06em">PEMBAYARAN KE</div><div style="white-space:pre-line;font-weight:600">${esc(set.NOTA_REKENING)}</div></div>` : ''}</div>
       <table class="total" style="width:auto;min-width:240px;margin:0"><tr><td>Subtotal (${ang(qtyPesanan(o))} pcs)</td><td style="text-align:right">${rp(sub)}</td></tr>
         ${o.diskon ? `<tr><td>Diskon</td><td style="text-align:right">−${rp(o.diskon)}</td></tr>` : ''}
-        <tr><td><b>Total</b></td><td style="text-align:right;font-size:17px;color:#4F46E5"><b>${rp(o.total)}</b></td></tr>
+        <tr><td><b>Total</b></td><td style="text-align:right;font-size:17px;color:${aksen}"><b>${rp(o.total)}</b></td></tr>
         <tr><td>Dibayar</td><td style="text-align:right">${rp(o.dibayar)}</td></tr>
         <tr><td><b>Sisa</b></td><td style="text-align:right;color:${o.sisa > 0 ? '#DC2626' : '#059669'}"><b>${rp(o.sisa)}</b></td></tr></table></div>
     <div style="display:flex;gap:14px;align-items:flex-start;margin-top:16px;border-top:1px solid #EEF2FF;padding-top:12px;flex-wrap:wrap">
-      <div style="text-align:center"><div class="qr" data-qr>${qr}</div><div class="kecil" style="font-size:10px">Kode: ${esc(o.kode || '-')}</div></div>
+      ${tampilQr ? `<div style="text-align:center"><div class="qr" data-qr>${qr}</div><div class="kecil" style="font-size:10px">Kode: ${esc(o.kode || '-')}</div></div>` : ''}
       <div class="kecil" style="flex:1;min-width:180px;white-space:pre-line;font-size:11px">${esc(set.SYARAT_NOTA || '')}</div>
-      <div style="display:flex;gap:24px;text-align:center;font-size:11px"><div>Pelanggan<br><br><br><b>${esc(p.nama)}</b></div><div>Hormat kami<br><br><br><b>${esc(set.NAMA_USAHA || '')}</b></div></div></div>
+      ${tampilTtd ? `<div style="display:flex;gap:24px;text-align:center;font-size:11px"><div>Pelanggan<br><br><br><b>${esc(p.nama)}</b></div><div>Hormat kami<br><br><br><b>${esc(set.NAMA_USAHA || '')}</b></div></div>` : ''}</div>
+    ${set.NOTA_PENUTUP ? `<p style="text-align:center;margin-top:14px;font-weight:700;color:${aksen}">${esc(set.NOTA_PENUTUP)}</p>` : ''}
   </div>`;
 }
 
@@ -2574,10 +2589,673 @@ function bukaPersetujuan() {
 }
 
 // ==================================================================
+// 21b. STRUK & PRINTER THERMAL (MODUL ADITIF — skill gas-struk-resi-printer)
+// ==================================================================
+/*
+ * Seluruh render dilakukan di perangkat: template teks direktif → baris → (pratinjau HTML | byte ESC/POS |
+ * PNG | teks WhatsApp). Tiga metode cetak: Web Bluetooth (langsung), RawBT (Android), dialog cetak browser.
+ * Konfigurasi bertingkat: bawaan modul → bawaan toko (server, ST_PRINTER) → perangkat ini (localStorage) → dialog.
+ * Modul ini tidak mengubah alur pesanan/stok/keuangan yang sudah ada.
+ */
+const STRUK_KOLOM = { 58: 32, 80: 48 };
+const STRUK_TITIK = { 58: 384, 80: 576 };
+const PRINTER_BAWAAN = { lebar: 58, metode: 'bluetooth', rangkap: 1, hemat: false, potong: true, beep: false, logo: true, qr: true };
+const STRUK_JENIS = { STRUK: 'Nota penjualan', RESI: 'Resi kirim', BAYAR: 'Bukti bayar' };
+
+// Template bawaan modul (dipakai bila server belum dapat dihubungi). Sama dengan ST_TEMPLATE_BAWAAN di Kode.gs.
+const STRUK_BAWAAN = [
+  { id: 'STRUK', jenis: 'STRUK', nama: 'Nota penjualan (struk)', versi: 0, isi: ['// Nota penjualan pesanan. Baris diawali // tidak dicetak.', '[LOGO]', '[C][B][2]{{TOKO_NAMA}}', '[C]{{TOKO_TAGLINE}}', '[C]{{TOKO_ALAMAT}}', '[C]WA {{TOKO_WA}}', '[=]', '[C][B]{{JUDUL}}', '[LR]No. Nota||{{NOTA}}', '[LR]Tanggal||{{TANGGAL|tgl}}', '[LR]Pelanggan||{{PELANGGAN}}', '[LR]Kasir||{{KASIR}}', '[-]', '{{#ITEM}}', '[B]{{NAMA}} {{VARIAN}}', '[LR]  {{QTY|angka}} x {{HARGA|rp}}||{{SUB|rp}}', '{{/ITEM}}', '[-]', '[LR]Jumlah ({{JUMLAH_PCS|angka}} pcs)||{{SUBTOTAL|rp}}', '[LR]Diskon||-{{DISKON|kosong0|rp}}', '[LR][B]TOTAL||{{TOTAL|rp}}', '[LR]Dibayar||{{DIBAYAR|rp}}', '[LR][B]Sisa||{{SISA|rp}}', '[FEED]', '[C][BOX] {{STATUS}} ', '{{?REKENING}}', '[-]', '[C]Pembayaran ke:', '[C]{{REKENING}}', '{{/REKENING}}', '[-]', '[QR]', '[C]Kode: {{KODE}}', '[C]{{PENUTUP}}', '[FEED]', '[CUT]'].join('\n') },
+  { id: 'RESI', jenis: 'RESI', nama: 'Resi / label pengiriman', versi: 0, isi: ['// Label paket untuk ditempel di plastik/kardus.', '[C][B][2]RESI KIRIM', '[=]', '[B]PENERIMA:', '[B][H]{{PELANGGAN}}', '{{PELANGGAN_HP}}', '{{PELANGGAN_ALAMAT}}', '[-]', 'PENGIRIM:', '{{TOKO_NAMA}}', 'WA {{TOKO_WA}}', '[-]', '[LR]No. Pesanan||{{NOTA}}', '[LR]Isi paket||{{JUMLAH_PCS|angka}} pcs', '[LR]Tgl kirim||{{HARI_INI|tgl}}', '{{?CATATAN}}', 'Catatan: {{CATATAN}}', '{{/CATATAN}}', '[BAR]{{NOTA}}', '[FEED]', '[CUT]'].join('\n') },
+  { id: 'BAYAR', jenis: 'BAYAR', nama: 'Bukti pembayaran (kwitansi)', versi: 0, isi: ['// Kwitansi untuk satu pembayaran (DP / pelunasan).', '[LOGO]', '[C][B]{{TOKO_NAMA}}', '[C]BUKTI PEMBAYARAN', '[=]', '[LR]No. Bayar||{{BAYAR_NO}}', '[LR]Tanggal||{{BAYAR_TGL|tgl}}', '[LR]No. Pesanan||{{NOTA}}', '[LR]Pelanggan||{{PELANGGAN}}', '[-]', '[LR]Jenis||{{BAYAR_JENIS}}', '[LR]Metode||{{BAYAR_METODE}}', '[LR][B]Jumlah||{{BAYAR_JUMLAH|rp}}', '[C]({{BAYAR_JUMLAH|terbilang:rupiah}})', '[-]', '[LR]Total pesanan||{{TOTAL|rp}}', '[LR]Total dibayar||{{DIBAYAR|rp}}', '[LR][B]Sisa tagihan||{{SISA|rp}}', '[FEED]', '[C][BOX] {{STATUS}} ', '[FEED]', '[C]{{PENUTUP}}', '[CUT]'].join('\n') }
+];
+
+const CSS_STRUK = `.struk-kertas{background:#fff;color:#111;font-family:"Courier New",Courier,ui-monospace,monospace;font-size:12px;line-height:1.32;width:calc(var(--kol) * 1ch);padding:14px 12px 18px;margin:0 auto;box-sizing:content-box;border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.08),0 8px 24px rgba(30,27,75,.12)}
+.struk-kertas .sb{white-space:pre;overflow:hidden;min-height:1.32em}.struk-kertas .sb.b{font-weight:700}.struk-kertas .sb.w2{font-size:2em;line-height:1.15;font-weight:700}
+.struk-kertas .sb.h2{transform:scaleY(2);transform-origin:top;margin-bottom:1.32em}.struk-kertas .box{background:#111;color:#fff;font-weight:700}
+.struk-kertas .sb-img{text-align:center;padding:4px 0}.struk-kertas .sb-img img{display:inline-block;image-rendering:pixelated}.struk-kertas .sb-logo img{max-width:62%;max-height:70px;filter:grayscale(1) contrast(1.4)}
+.struk-kertas .sb-qr img{width:46%}.struk-kertas .sb-bar svg{width:92%;height:52px}.struk-kertas .sb-potong{border-top:1px dashed #9CA3AF;margin-top:8px;color:#9CA3AF;font-size:10px;text-align:center}
+.struk-dialog{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:16px;align-items:start}.struk-pratinjau{background:repeating-linear-gradient(45deg,var(--latar-2,#F4F3FF),var(--latar-2,#F4F3FF) 8px,transparent 8px,transparent 16px);border-radius:14px;padding:16px 8px;max-height:64vh;overflow:auto}
+.struk-kontrol{display:grid;gap:10px}.struk-seg{display:flex;gap:6px}.struk-seg button{flex:1}.struk-status{display:flex;gap:8px;align-items:center;font-size:12px;padding:8px 10px;border-radius:10px;background:var(--latar-2,#F4F3FF)}
+.struk-editor textarea{font-family:"Courier New",ui-monospace,monospace;font-size:12.5px;line-height:1.45;min-height:420px;white-space:pre;overflow:auto}
+.struk-bantu table{width:100%;border-collapse:collapse;font-size:12px}.struk-bantu td{padding:4px 6px;border-bottom:1px solid var(--garis,#eee);vertical-align:top}.struk-bantu code{font-weight:700;white-space:nowrap}
+.zona-bahaya{border:1.5px solid #FCA5A5}.reset-tanya{display:grid;gap:12px}.reset-tanya .nomor{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#FEE2E2;color:#B91C1C;font-weight:800;font-size:12px;margin-right:6px}
+.kode-tantangan{font-family:"Courier New",monospace;font-size:26px;font-weight:800;letter-spacing:.35em;background:#111;color:#fff;border-radius:10px;padding:8px 14px;display:inline-block;user-select:none}
+@media (max-width:760px){.struk-dialog{grid-template-columns:1fr}.struk-pratinjau{max-height:46vh}}`;
+(function pasangCssStruk() { try { if (!document.getElementById('cssStruk')) document.head.insertAdjacentHTML('beforeend', `<style id="cssStruk">${CSS_STRUK}</style>`); } catch (e) { /* abaikan */ } })();
+
+// ---------- Konfigurasi bertingkat ----------
+const ST = (() => { let c = null; try { c = JSON.parse(localStorage.getItem('mk_struk') || 'null'); } catch (e) { c = null; } return c && Array.isArray(c.templates) && c.templates.length ? c : { templates: STRUK_BAWAAN.slice(), printer: {} }; })();
+function simpanSt() { try { localStorage.setItem('mk_struk', JSON.stringify({ templates: ST.templates, printer: ST.printer })); } catch (e) { } }
+let _stSegar = 0;
+/** Ambil template & printer bawaan toko dari server (di latar; maks. sekali tiap 2 menit kecuali dipaksa). */
+function segarkanStruk(paksa) {
+  if (!S.token || (!paksa && Date.now() - _stSegar < 120000)) return Promise.resolve(ST);
+  _stSegar = Date.now();
+  return server('stAksi', 'struk.list', {}).then(d => { if (d && d.templates && d.templates.length) { ST.templates = d.templates; ST.printer = d.printer || {}; simpanSt(); } return ST; }).catch(() => ST);
+}
+const prefPerangkat = () => { try { return JSON.parse(localStorage.getItem('mk_printer_perangkat') || '{}'); } catch (e) { return {}; } };
+const simpanPrefPerangkat = o => { try { localStorage.setItem('mk_printer_perangkat', JSON.stringify(Object.assign(prefPerangkat(), o))); } catch (e) { } };
+const opsiPrinter = sesaat => Object.assign({}, PRINTER_BAWAAN, ST.printer || {}, prefPerangkat(), sesaat || {});
+const cariTemplate = idAtauJenis => ST.templates.find(t => t.id === idAtauJenis) || ST.templates.find(t => t.jenis === idAtauJenis) || STRUK_BAWAAN.find(t => t.id === idAtauJenis || t.jenis === idAtauJenis) || STRUK_BAWAAN[0];
+
+// ---------- Kamus data (pemetaan pesanan → variabel template) ----------
+function dataStruk(o, idBayar) {
+  const set = S.set || {};
+  const p = S.pelanggan[o.pel] || o._pel || {};
+  const grup = {};
+  (o.items || []).forEach(it => {
+    const s = parseSku(it.sku), k = s.k + '-' + s.w + '-' + it.harga;
+    const g = grup[k] || (grup[k] = { NAMA: namaKat(s.k) + ' ' + s.w + ' ' + namaWarna(s.w), uk: [], QTY: 0, HARGA: it.harga, SUB: 0, SATUAN: 'pcs' });
+    g.QTY += num(it.qty); g.SUB += num(it.sub || it.qty * it.harga); g.uk.push(s.u + ':' + it.qty);
+  });
+  const ITEM = Object.values(grup).map(g => Object.assign(g, { VARIAN: '(' + g.uk.join(' ') + ')' }));
+  const masuk = (o.bayar || []).filter(b => b.jenis !== 'Refund');
+  const b = (idBayar && (o.bayar || []).find(x => x.id === idBayar)) || masuk[masuk.length - 1] || {};
+  const lunas = o.sisa <= 0 && o.status !== 'BATAL';
+  return {
+    TOKO_NAMA: set.NAMA_USAHA || 'MANDAR KONVEKSI', TOKO_TAGLINE: set.TAGLINE || '', TOKO_ALAMAT: set.ALAMAT || '', TOKO_WA: set.NO_HP_USAHA || '',
+    JUDUL: set.NOTA_JUDUL || 'NOTA PENJUALAN', NOTA: o.no, TANGGAL: o.tgl, JAM: tglJam(o.tgl).split(' ').pop(), HARI_INI: isoHari(), DEADLINE: o.deadline || '',
+    KASIR: o.oleh || (S.user && S.user.username) || '', PELANGGAN: p.nama || 'Umum', PELANGGAN_HP: p.hp || '', PELANGGAN_ALAMAT: p.alamat || '',
+    ITEM: ITEM, JUMLAH_ITEM: ITEM.length, JUMLAH_PCS: qtyPesanan(o),
+    SUBTOTAL: (o.items || []).reduce((a, x) => a + num(x.sub), 0), DISKON: num(o.diskon), PAJAK: 0, TOTAL: num(o.total), DIBAYAR: num(o.dibayar), SISA: num(o.sisa),
+    STATUS: o.status === 'BATAL' ? 'DIBATALKAN' : lunas ? 'LUNAS' : num(o.dibayar) > 0 ? 'DP - SISA ' + rp(o.sisa) : 'BELUM BAYAR',
+    LUNAS: lunas ? 'YA' : '', TEMPO: !lunas && o.status !== 'BATAL' ? 'YA' : '', BATAL: o.status === 'BATAL' ? 'YA' : '',
+    STATUS_PESANAN: o.status, REKENING: set.NOTA_REKENING || '', PENUTUP: set.NOTA_PENUTUP || 'Terima kasih atas pesanan Anda', SYARAT: set.SYARAT_NOTA || '',
+    KODE: o.kode || '', URL_VERIFIKASI: teksQr(o), CATATAN: o.cat || '',
+    BAYAR_NO: b.id || '', BAYAR_TGL: b.tgl || '', BAYAR_JENIS: b.jenis || '', BAYAR_METODE: b.metode || '', BAYAR_JUMLAH: b.jml || ''
+  };
+}
+
+// ---------- Mesin template ----------
+const asciiAman = s => String(s === null || s === undefined ? '' : s).replace(/[—–−]/g, '-').replace(/[·•]/g, '-').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/×/g, 'x').replace(/…/g, '...').replace(/ /g, ' ')
+  .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/ +$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/gu, '?');
+const benarSt = v => Array.isArray(v) ? v.length > 0 : !(v === undefined || v === null || v === '' || v === 0 || v === '0' || v === false);
+function nilaiVar(v, mods) {
+  for (const m of mods) {
+    if (v === '' || v === undefined || v === null) return '';
+    const [nm, arg] = m.split(':');
+    if (nm === 'kosong0') { if (num(v) === 0) return ''; }
+    else if (nm === 'rp') v = rp(v);
+    else if (nm === 'angka') v = ang(v);
+    else if (nm === 'kapital') v = String(v).toUpperCase();
+    else if (nm === 'kecil') v = String(v).toLowerCase();
+    else if (nm === 'tgl') v = tgl(v);
+    else if (nm === 'jam') v = tglJam(v);
+    else if (nm === 'terbilang') { const t = terbilang(num(v)); v = arg === 'rupiah' ? t : t.replace(/ rupiah$/, ''); }
+  }
+  return v === undefined || v === null ? '' : String(v);
+}
+/** Mengganti variabel dalam satu baris. Mengembalikan null bila baris harus disembunyikan. */
+function gantiBaris(baris, ctx) {
+  let adaVar = false, semuaKosong = true, buang = false;
+  baris = baris.replace(/\{\{\?(\w+)\}\}([\s\S]*?)\{\{\/\1\}\}/g, (m, k, isi) => benarSt(ctx[k]) ? isi : '');
+  const hasil = baris.replace(/\{\{\s*(\w+)((?:\|[\w:]+)*)\s*\}\}/g, (m, k, mod) => {
+    adaVar = true;
+    const mods = mod ? mod.slice(1).split('|') : [];
+    const v = nilaiVar(ctx[k], mods);
+    if (v !== '') semuaKosong = false; else if (mods.indexOf('kosong0') >= 0) buang = true;
+    return v.replace(/\n/g, ' / ');
+  });
+  if (buang || (adaVar && semuaKosong)) return null;
+  return asciiAman(hasil);
+}
+/** Template + data → daftar perintah baris (sumber tunggal semua keluaran). */
+function strukPerintah(tpl, data) {
+  const L = String(tpl || '').replace(/\r\n/g, '\n').split('\n').filter(l => !/^\s*\/\//.test(l));
+  const out = [];
+  const jalan = (arr, ctx) => {
+    for (let i = 0; i < arr.length; i++) {
+      const m = arr[i].trim().match(/^\{\{([#?])(\w+)\}\}$/);
+      if (m) {
+        let j = i + 1, dalam = 1;
+        for (; j < arr.length; j++) {
+          const t = arr[j].trim();
+          if (t === '{{#' + m[2] + '}}' || t === '{{?' + m[2] + '}}') dalam++;
+          if (t === '{{/' + m[2] + '}}' && --dalam === 0) break;
+        }
+        const isi = arr.slice(i + 1, j);
+        if (m[1] === '#') (Array.isArray(ctx[m[2]]) ? ctx[m[2]] : []).forEach((it, n) => jalan(isi, Object.assign({}, ctx, it, { NO: n + 1 })));
+        else if (benarSt(ctx[m[2]])) jalan(isi, ctx);
+        i = j; continue;
+      }
+      const s = gantiBaris(arr[i], ctx);
+      if (s === null) continue;
+      out.push(parseDirektif(s, ctx));
+    }
+  };
+  jalan(L, data || {});
+  return out;
+}
+function parseDirektif(s, ctx) {
+  const o = { t: 'teks', rata: 'L', b: false, w2: false, h2: false, box: false, lr: false };
+  let m;
+  while ((m = s.match(/^\[(C|L|R|B|2|H|BOX|LR|-|=|QR|BAR|LOGO|FEED|CUT)\]/))) {
+    s = s.slice(m[0].length);
+    const d = m[1];
+    if (d === '-' || d === '=') return { t: 'garis', c: d };
+    if (d === 'QR') return { t: 'qr', isi: s.trim() || asciiAman(ctx.URL_VERIFIKASI || '') };
+    if (d === 'BAR') return { t: 'bar', isi: s.trim() };
+    if (d === 'LOGO') return { t: 'logo' };
+    if (d === 'FEED') return { t: 'feed', n: Math.min(5, num(s.trim()) || 1) };
+    if (d === 'CUT') return { t: 'cut' };
+    if (d === 'C' || d === 'L' || d === 'R') o.rata = d;
+    else if (d === 'B') o.b = true; else if (d === '2') o.w2 = true; else if (d === 'H') o.h2 = true; else if (d === 'BOX') o.box = true; else if (d === 'LR') o.lr = true;
+  }
+  if (o.lr) { const p = s.split('||'); o.kiri = p[0] || ''; o.kanan = p.slice(1).join('||'); } else o.teks = s;
+  return o;
+}
+function bungkusKata(s, w) {
+  const out = [];
+  String(s).split('\n').forEach(par => {
+    let cur = '';
+    par.split(/(\s+)/).forEach(tok => {
+      if (!tok) return;
+      while (tok.length > w) { if (cur.trim()) { out.push(cur.replace(/\s+$/, '')); cur = ''; } out.push(tok.slice(0, w)); tok = tok.slice(w); }
+      if ((cur + tok).length > w) { out.push(cur.replace(/\s+$/, '')); cur = /^\s+$/.test(tok) ? '' : tok; } else cur += tok;
+    });
+    out.push(cur.replace(/\s+$/, ''));
+  });
+  return out.length ? out : [''];
+}
+/** Perintah → baris siap cetak dengan lebar kolom tetap. */
+function strukSusun(perintah, kol) {
+  const rows = [];
+  perintah.forEach(p => {
+    if (p.t !== 'teks') { rows.push(p); return; }
+    const w = p.w2 ? Math.floor(kol / 2) : kol;
+    const gaya = { t: 'teks', b: p.b, w2: p.w2, h2: p.h2, box: p.box, w: w };
+    if (p.lr) {
+      const ki = p.kiri.replace(/\s+$/, ''), ka = p.kanan.trim();
+      if (ki.length + 1 + ka.length <= w) { rows.push(Object.assign({}, gaya, { rata: 'L', teks: ki + ' '.repeat(w - ki.length - ka.length) + ka })); return; }
+      const kiri = bungkusKata(ki, w), akhir = kiri.pop();
+      kiri.forEach(x => rows.push(Object.assign({}, gaya, { rata: 'L', teks: x })));
+      if (akhir.length + 1 + ka.length <= w) rows.push(Object.assign({}, gaya, { rata: 'L', teks: akhir + ' '.repeat(w - akhir.length - ka.length) + ka }));
+      else { if (akhir) rows.push(Object.assign({}, gaya, { rata: 'L', teks: akhir })); bungkusKata(ka, w).forEach(x => rows.push(Object.assign({}, gaya, { rata: 'R', teks: x }))); }
+      return;
+    }
+    const isi = p.box ? p.teks : p.teks.replace(/\s+$/, '');
+    bungkusKata(isi, w).forEach(x => rows.push(Object.assign({}, gaya, { rata: p.rata, teks: p.box ? x : x })));
+  });
+  return rows;
+}
+const padRata = (teks, w, rata) => { const sisa = Math.max(0, w - teks.length); const kiri = rata === 'C' ? Math.floor(sisa / 2) : rata === 'R' ? sisa : 0; return [' '.repeat(kiri), teks, ' '.repeat(sisa - kiri)]; };
+
+// ---------- Code128 (pratinjau & PNG; printer memakai perintah barcode bawaan ESC/POS) ----------
+const C128 = '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'.split(' ');
+const c128SetC = d => /^\d+$/.test(d) && d.length >= 4 && d.length % 2 === 0;
+function code128Lebar(data) {
+  data = asciiAman(data);
+  const kode = [];
+  if (c128SetC(data)) { kode.push(105); for (let i = 0; i < data.length; i += 2) kode.push(Number(data.substr(i, 2))); }
+  else { kode.push(104); for (const ch of data) { const c = ch.charCodeAt(0) - 32; kode.push(c >= 0 && c <= 94 ? c : 31); } }
+  let cek = kode[0];
+  for (let i = 1; i < kode.length; i++) cek += kode[i] * i;
+  kode.push(cek % 103, 106);
+  return kode.map(c => C128[c]).join('').split('').map(Number);
+}
+function code128Svg(data) {
+  const w = code128Lebar(data);
+  const total = w.reduce((a, x) => a + x, 0) + 20;
+  let x = 10, bar = true, rect = '';
+  w.forEach(n => { if (bar) rect += `<rect x="${x}" y="0" width="${n}" height="40"/>`; x += n; bar = !bar; });
+  return `<svg viewBox="0 0 ${total} 40" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" fill="#111" role="img" aria-label="Barcode ${esc(data)}">${rect}</svg>`;
+}
+
+// ---------- Keluaran 1: pratinjau HTML ----------
+function strukHtml(rows, op) {
+  const kol = STRUK_KOLOM[op.lebar] || 32;
+  const logo = op.logo !== false && !op.hemat ? logoUsaha() : '';
+  const h = rows.map(r => {
+    if (r.t === 'teks') {
+      const [ki, isi, ka] = padRata(r.teks, r.w, r.rata);
+      return `<div class="sb ${r.b ? 'b' : ''} ${r.w2 ? 'w2' : ''} ${r.h2 ? 'h2' : ''}">${esc(ki)}${r.box ? `<span class="box">${esc(isi)}</span>` : esc(isi)}${esc(ka)}</div>`;
+    }
+    if (r.t === 'garis') return `<div class="sb">${r.c.repeat(kol)}</div>`;
+    if (r.t === 'qr') return op.qr === false || !r.isi ? '' : `<div class="sb-img sb-qr">${window.qrcode ? `<img src="${qrDataUrl(r.isi)}" alt="QR">` : '<div class="sb">[QR]</div>'}</div>`;
+    if (r.t === 'bar') return r.isi ? `<div class="sb-img sb-bar">${code128Svg(r.isi)}<div class="sb" style="text-align:center">${esc(r.isi)}</div></div>` : '';
+    if (r.t === 'logo') return logo ? `<div class="sb-img sb-logo"><img src="${esc(logo)}" alt="Logo" referrerpolicy="no-referrer"></div>` : '';
+    if (r.t === 'feed') return op.hemat ? '' : '<div class="sb"> </div>'.repeat(r.n);
+    if (r.t === 'cut') return `<div class="sb-potong">${op.potong === false ? '— sobek di sini —' : '✂ potong otomatis'}</div>`;
+    return '';
+  }).join('');
+  return `<div class="struk-kertas" style="--kol:${kol}">${h}</div>`;
+}
+
+// ---------- Keluaran 2: byte ESC/POS ----------
+function bitmapKeRaster(bit, w, h) {
+  const wb = Math.ceil(w / 8), out = [];
+  for (let y0 = 0; y0 < h; y0 += 96) {
+    const hh = Math.min(96, h - y0);
+    out.push(0x1D, 0x76, 0x30, 0, wb & 255, wb >> 8, hh & 255, hh >> 8);
+    for (let y = y0; y < y0 + hh; y++) for (let xb = 0; xb < wb; xb++) {
+      let v = 0;
+      for (let k = 0; k < 8; k++) { const x = xb * 8 + k; if (x < w && bit[y * w + x]) v |= 0x80 >> k; }
+      out.push(v);
+    }
+  }
+  return out;
+}
+function rasterQr(isi, titik, hemat) {
+  if (!window.qrcode) return [];
+  const q = qrcode(0, 'M'); q.addData(isi); q.make();
+  const n = q.getModuleCount(), target = Math.round(titik * (hemat ? 0.38 : 0.5));
+  const sk = Math.max(2, Math.floor(target / n)), uk = n * sk, x0 = Math.floor((titik - uk) / 2);
+  const bit = new Uint8Array(titik * uk);
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) for (let y = 0; y < sk; y++) for (let x = 0; x < sk; x++) bit[(r * sk + y) * titik + x0 + c * sk + x] = 1;
+  return bitmapKeRaster(bit, titik, uk);
+}
+function muatGambar(src) {
+  return new Promise(res => { if (!src) { res(null); return; } const img = new Image(); img.crossOrigin = 'anonymous'; img.onload = () => res(img); img.onerror = () => res(null); img.src = src; setTimeout(() => res(null), 4000); });
+}
+async function rasterLogo(titik) {
+  const img = await muatGambar(logoUsaha());
+  if (!img) return [];
+  try {
+    const maksW = Math.round(titik * 0.62), maksH = 150;
+    const k = Math.min(maksW / img.width, maksH / img.height, 1.5);
+    const w = Math.max(8, Math.round(img.width * k)), h = Math.max(8, Math.round(img.height * k));
+    const c = document.createElement('canvas'); c.width = titik; c.height = h;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, titik, h); g.drawImage(img, Math.floor((titik - w) / 2), 0, w, h);
+    const d = g.getImageData(0, 0, titik, h).data, bit = new Uint8Array(titik * h);
+    for (let i = 0; i < titik * h; i++) bit[i] = (d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114) < 150 ? 1 : 0;
+    return bitmapKeRaster(bit, titik, h);
+  } catch (e) { return []; } // logo dari domain lain tanpa CORS → dilewati
+}
+async function strukEscPos(rows, op) {
+  const kol = STRUK_KOLOM[op.lebar] || 32, titik = STRUK_TITIK[op.lebar] || 384;
+  const B = [];
+  const t = arr => { for (const x of arr) B.push(x); };
+  const teks = s => { for (const ch of asciiAman(s)) B.push(ch.charCodeAt(0)); };
+  const logo = op.logo !== false && !op.hemat ? await rasterLogo(titik) : [];
+  t([0x1B, 0x40, 0x1B, 0x74, 0x00]);
+  if (op.hemat) t([0x1B, 0x33, 20]);
+  let adaPotong = false;
+  rows.forEach(r => {
+    if (r.t === 'teks') {
+      t([0x1B, 0x61, r.rata === 'C' ? 1 : r.rata === 'R' ? 2 : 0, 0x1B, 0x45, r.b || r.w2 ? 1 : 0, 0x1D, 0x21, r.w2 ? 0x11 : r.h2 ? 0x01 : 0x00, 0x1D, 0x42, r.box ? 1 : 0]);
+      teks(r.box || r.rata === 'L' ? r.teks : r.teks.trim()); t([0x0A]);
+      t([0x1D, 0x42, 0, 0x1D, 0x21, 0, 0x1B, 0x45, 0]);
+    } else if (r.t === 'garis') { t([0x1B, 0x61, 0]); teks(r.c.repeat(kol)); t([0x0A]); }
+    else if (r.t === 'qr' && op.qr !== false && r.isi) { t([0x1B, 0x61, 0]); t(rasterQr(r.isi, titik, op.hemat)); t([0x0A]); }
+    else if (r.t === 'bar' && r.isi) {
+      const d = asciiAman(r.isi).slice(0, 60);
+      const isi = c128SetC(d) ? [0x7B, 0x43].concat(d.match(/\d\d/g).map(Number)) : [0x7B, 0x42].concat(Array.from(d).map(c => c.charCodeAt(0)));
+      t([0x1B, 0x61, 1, 0x1D, 0x68, op.hemat ? 50 : 70, 0x1D, 0x77, kol > 32 ? 3 : 2, 0x1D, 0x48, 2, 0x1D, 0x66, 0, 0x1D, 0x6B, 73, isi.length]); t(isi); t([0x0A, 0x1B, 0x61, 0]);
+    }
+    else if (r.t === 'logo' && logo.length) { t([0x1B, 0x61, 0]); t(logo); }
+    else if (r.t === 'feed' && !op.hemat) t([0x1B, 0x64, r.n]);
+    else if (r.t === 'cut') { adaPotong = true; t([0x1B, 0x64, op.hemat ? 2 : 3]); if (op.potong !== false) t([0x1D, 0x56, 0x42, 0x00]); }
+  });
+  if (!adaPotong) t([0x1B, 0x64, 3]);
+  if (op.beep) t([0x1B, 0x42, 0x02, 0x02]);
+  const satu = new Uint8Array(B), n = Math.min(3, Math.max(1, num(op.rangkap) || 1));
+  if (n === 1) return satu;
+  const semua = new Uint8Array(satu.length * n);
+  for (let i = 0; i < n; i++) semua.set(satu, i * satu.length);
+  return semua;
+}
+
+// ---------- Keluaran 3: PNG & 4: teks WhatsApp ----------
+async function strukPng(rows, op) {
+  const kol = STRUK_KOLOM[op.lebar] || 32, W = STRUK_TITIK[op.lebar] || 384, cw = W / kol, fs = cw / 0.6, lh = Math.round(fs * 1.3);
+  const logo = op.logo !== false && !op.hemat ? await muatGambar(logoUsaha()) : null;
+  const item = [];
+  let y = 16;
+  rows.forEach(r => {
+    if (r.t === 'teks') { const h = r.w2 || r.h2 ? lh * 2 : lh; item.push({ r, y, h }); y += h; }
+    else if (r.t === 'garis') { item.push({ r, y, h: lh }); y += lh; }
+    else if (r.t === 'qr' && op.qr !== false && r.isi && window.qrcode) { const h = Math.round(W * 0.5) + 8; item.push({ r, y, h }); y += h; }
+    else if (r.t === 'bar' && r.isi) { item.push({ r, y, h: 70 + lh }); y += 70 + lh; }
+    else if (r.t === 'logo' && logo) { const k = Math.min(W * 0.62 / logo.width, 120 / logo.height); item.push({ r, y, h: logo.height * k + 6, k }); y += logo.height * k + 6; }
+    else if (r.t === 'feed' && !op.hemat) { y += lh * r.n; }
+    else if (r.t === 'cut') { y += lh; }
+  });
+  const c = document.createElement('canvas'); c.width = W; c.height = Math.ceil(y + 16);
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.textBaseline = 'top';
+  const tulis = (s, x0, y0, besar, tebal, warna) => { g.fillStyle = warna || '#111'; g.font = `${tebal ? 'bold ' : ''}${fs * besar}px "Courier New", Courier, monospace`; for (let i = 0; i < s.length; i++) g.fillText(s[i], x0 + i * cw * besar, y0); };
+  item.forEach(({ r, y, h, k }) => {
+    if (r.t === 'teks') {
+      const besar = r.w2 ? 2 : 1, [ki, isi] = padRata(r.teks, r.w, r.rata), x0 = ki.length * cw * besar;
+      g.save();
+      if (r.h2 && !r.w2) { g.translate(0, y); g.scale(1, 2); g.translate(0, -y); }
+      if (r.box) { g.fillStyle = '#111'; g.fillRect(x0, y, isi.length * cw * besar, (r.h2 && !r.w2 ? lh : h)); }
+      tulis(isi, x0, y + 2, besar, r.b || r.w2, r.box ? '#fff' : '#111');
+      g.restore();
+    } else if (r.t === 'garis') tulis(r.c.repeat(kol), 0, y + 2, 1, false);
+    else if (r.t === 'qr') {
+      const q = qrcode(0, 'M'); q.addData(r.isi); q.make();
+      const n = q.getModuleCount(), sk = Math.floor(W * 0.5 / n), x0 = Math.floor((W - n * sk) / 2);
+      g.fillStyle = '#111';
+      for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (q.isDark(a, b)) g.fillRect(x0 + b * sk, y + 4 + a * sk, sk, sk);
+    } else if (r.t === 'bar') {
+      const w = code128Lebar(r.isi), tot = w.reduce((a, x) => a + x, 0), m = Math.max(1, Math.floor((W * 0.92) / tot)), x0 = Math.floor((W - tot * m) / 2);
+      let x = x0, bar = true;
+      g.fillStyle = '#111';
+      w.forEach(n => { if (bar) g.fillRect(x, y + 4, n * m, 64); x += n * m; bar = !bar; });
+      const [ki, isi] = padRata(r.isi, kol, 'C'); tulis(isi, ki.length * cw, y + 72, 1, false);
+    } else if (r.t === 'logo') { g.filter = 'grayscale(1)'; g.drawImage(logo, (W - logo.width * k) / 2, y, logo.width * k, logo.height * k); g.filter = 'none'; }
+  });
+  return new Promise(res => c.toBlob(res, 'image/png'));
+}
+function strukTeks(rows, op) {
+  const kol = STRUK_KOLOM[op.lebar] || 32;
+  return rows.map(r => {
+    if (r.t === 'teks') { const [ki, isi] = padRata(r.teks, r.w, r.rata); return (ki + isi).replace(/\s+$/, ''); }
+    if (r.t === 'garis') return r.c.repeat(kol);
+    if (r.t === 'bar') return r.isi ? 'No: ' + r.isi : null;
+    if (r.t === 'feed') return '';
+    return null;
+  }).filter(x => x !== null).join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+// ---------- Metode cetak ----------
+const BT_LAYANAN = ['000018f0-0000-1000-8000-00805f9b34fb', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '49535343-fe7d-4ae5-8fa9-9fafd205e455', '0000ff00-0000-1000-8000-00805f9b34fb', '0000fee7-0000-1000-8000-00805f9b34fb', '0000ffe0-0000-1000-8000-00805f9b34fb', '0000ae30-0000-1000-8000-00805f9b34fb'];
+const _bt = { dev: null, ch: null };
+const btTerhubung = () => !!(_bt.ch && _bt.dev && _bt.dev.gatt && _bt.dev.gatt.connected);
+async function btHubungkan(pilihBaru) {
+  if (!navigator.bluetooth) throw { message: 'Browser ini tidak mendukung Web Bluetooth. Gunakan Chrome/Edge di Android atau PC (iPhone belum didukung), atau pilih metode RawBT / Dialog cetak.' };
+  if (!pilihBaru && btTerhubung()) return _bt;
+  let dev = pilihBaru ? null : _bt.dev;
+  if (!dev) dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BT_LAYANAN });
+  const gatt = await dev.gatt.connect();
+  let ch = null;
+  const cariDi = async sv => { const chs = await sv.getCharacteristics(); return chs.find(c => c.properties.writeWithoutResponse || c.properties.write) || null; };
+  for (const u of BT_LAYANAN) { if (ch) break; try { ch = await cariDi(await gatt.getPrimaryService(u)); } catch (e) { /* layanan tidak ada */ } }
+  if (!ch) { try { for (const sv of await gatt.getPrimaryServices()) { ch = await cariDi(sv); if (ch) break; } } catch (e) { } }
+  if (!ch) { try { gatt.disconnect(); } catch (e) { } throw { message: 'Printer terhubung tetapi tidak menyediakan saluran cetak BLE. Kemungkinan printer Bluetooth Classic — gunakan metode RawBT di Android.' }; }
+  if (_bt.dev !== dev) dev.addEventListener('gattserverdisconnected', () => { _bt.ch = null; });
+  _bt.dev = dev; _bt.ch = ch;
+  simpanPrefPerangkat({ perangkatNama: dev.name || 'Printer Bluetooth' });
+  return _bt;
+}
+async function btKirim(bytes) {
+  const { ch } = await btHubungkan(false);
+  const tanpaBalas = ch.properties.writeWithoutResponse && ch.writeValueWithoutResponse;
+  const uk = 180;
+  for (let i = 0; i < bytes.length; i += uk) {
+    const pot = bytes.slice(i, i + uk);
+    if (tanpaBalas) { await ch.writeValueWithoutResponse(pot); await new Promise(r => setTimeout(r, 14)); }
+    else if (ch.writeValueWithResponse) await ch.writeValueWithResponse(pot);
+    else await ch.writeValue(pot);
+  }
+}
+function keBase64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(s); }
+function rawbtKirim(bytes) {
+  if (!/Android/i.test(navigator.userAgent)) throw { message: 'RawBT hanya tersedia di Android. Pasang aplikasi "RawBT" dari Play Store lalu buka aplikasi ini dari Chrome Android.' };
+  const a = document.createElement('a');
+  a.href = 'intent:base64,' + keBase64(bytes) + '#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function cetakBrowserStruk(rows, op, judul) {
+  const lebar = op.lebar === 80 ? 80 : 58, isi = lebar - 10;
+  const html = strukHtml(rows, op).replace('class="struk-kertas"', 'class="struk-kertas cetak"');
+  const n = Math.min(3, Math.max(1, num(op.rangkap) || 1));
+  const f = $('#bingkaiCetak'), doc = f.contentDocument || f.contentWindow.document;
+  doc.open();
+  doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(judul || 'Struk')}</title><style>${CSS_STRUK}
+    @page{size:${lebar}mm auto;margin:0}html,body{margin:0;padding:0;background:#fff}body{width:${lebar}mm;padding:2mm 5mm}
+    .struk-kertas.cetak{box-shadow:none;border-radius:0;padding:0 0 4mm;margin:0;width:${isi}mm;font-size:${(isi / ((STRUK_KOLOM[lebar]) * 0.6)).toFixed(2)}mm}
+    .struk-kertas.cetak .sb-potong{border-top:0;color:transparent;page-break-after:always}.lembar+.lembar{margin-top:6mm}</style></head>
+    <body>${Array.from({ length: n }, () => `<div class="lembar">${html}</div>`).join('')}</body></html>`);
+  doc.close();
+  setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('Browser memblokir cetak.', 'galat'); } }, 500);
+}
+/** Cetak dengan metode terpilih; gagal → otomatis jatuh ke dialog cetak browser. */
+async function strukCetak(rows, op, judul) {
+  if (op.metode === 'browser') { cetakBrowserStruk(rows, op, judul); return 'browser'; }
+  try {
+    if (op.metode === 'bluetooth' && !btTerhubung()) await btHubungkan(false); // dipanggil langsung dari klik (izin browser)
+    const bytes = await strukEscPos(rows, op);
+    if (op.metode === 'rawbt') rawbtKirim(bytes); else await btKirim(bytes);
+    return op.metode;
+  } catch (e) {
+    if (e && e.name === 'NotFoundError') { toast('Pemilihan printer dibatalkan.', 'info'); return null; }
+    toast((e && e.message ? e.message : 'Gagal mengirim ke printer.') + ' — beralih ke dialog cetak browser.', 'galat', 8000);
+    cetakBrowserStruk(rows, op, judul);
+    return 'browser';
+  }
+}
+
+// ---------- Dialog pratinjau & cetak (kasir) ----------
+/** o: pesanan · opsi: { jenis, idBayar, isiTemplate (pratinjau editor), judul } */
+function bukaStruk(o, opsi) {
+  opsi = opsi || {};
+  const data = dataStruk(o, opsi.idBayar);
+  const pref = opsiPrinter();
+  const st = { tpl: opsi.isiTemplate ? null : cariTemplate(opsi.jenis || pref.templateTerakhir || 'STRUK').id, lebar: pref.lebar, metode: pref.metode, rangkap: pref.rangkap, hemat: !!pref.hemat };
+  const pel = S.pelanggan[o.pel] || o._pel || {};
+  const pilihan = () => ST.templates.map(t => `<option value="${esc(t.id)}" ${t.id === st.tpl ? 'selected' : ''}>${esc(t.nama + (t.id !== t.jenis ? ' (' + t.id + ')' : ''))}</option>`).join('');
+  const m = modal({
+    judul: opsi.judul || 'Cetak struk thermal · ' + o.no, ikon: 'print', lebar: true,
+    isi: `<div class="struk-dialog"><div class="struk-pratinjau" id="skPrev" aria-label="Pratinjau struk"></div>
+      <div class="struk-kontrol">
+        ${opsi.isiTemplate ? '<div class="peringatan info kecil">' + ic('edit_note') + '<div>Uji cetak template yang sedang disunting (belum disimpan).</div></div>' : `<div class="field"><label for="skTpl">Model</label><select id="skTpl">${pilihan()}</select></div>`}
+        <div class="field"><label>Lebar kertas</label><div class="struk-seg" id="skLebar">${[58, 80].map(l => `<button type="button" class="btn btn-kecil ${st.lebar === l ? 'btn-primer' : 'btn-sekunder'}" data-l="${l}">${l} mm</button>`).join('')}</div></div>
+        <div class="field"><label for="skMetode">Metode cetak</label><select id="skMetode">
+          <option value="bluetooth" ${st.metode === 'bluetooth' ? 'selected' : ''}>Bluetooth langsung (Chrome)</option>
+          <option value="rawbt" ${st.metode === 'rawbt' ? 'selected' : ''}>Aplikasi RawBT (Android)</option>
+          <option value="browser" ${st.metode === 'browser' ? 'selected' : ''}>Dialog cetak browser (USB/LAN)</option></select></div>
+        <div class="form-grid dua"><div class="field"><label for="skRangkap">Rangkap</label><select id="skRangkap">${[1, 2, 3].map(n => `<option ${st.rangkap === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+          <label class="baris kecil" style="align-self:end;padding-bottom:10px"><input type="checkbox" id="skHemat" ${st.hemat ? 'checked' : ''}> Ultra hemat</label></div>
+        <div class="struk-status" id="skStatus"></div>
+        <p class="mini redup">Pengaturan di atas diingat untuk perangkat ini.</p>
+      </div></div>`,
+    kaki: `<button class="btn btn-sekunder" data-tutup>Tutup</button><button class="btn btn-sekunder" id="skPng">${ic('image')} PNG</button>${pel.hp ? `<button class="btn btn-sekunder" id="skWa">${ic('chat')} WA</button>` : ''}<button class="btn btn-primer" id="skCetak">${ic('print')} Cetak</button>`
+  });
+  const el = m.el;
+  const op = () => opsiPrinter({ lebar: st.lebar, metode: st.metode, rangkap: st.rangkap, hemat: st.hemat });
+  const baris = () => strukSusun(strukPerintah(opsi.isiTemplate || cariTemplate(st.tpl).isi, data), STRUK_KOLOM[st.lebar]);
+  const status = () => {
+    const nama = prefPerangkat().perangkatNama;
+    el.querySelector('#skStatus').innerHTML = st.metode === 'bluetooth'
+      ? `${ic(btTerhubung() ? 'check_circle' : 'print', btTerhubung() ? 'warna-aman' : 'warna-primer')}<div class="isi-1">${btTerhubung() ? 'Terhubung: <b>' + esc(_bt.dev.name || 'printer') + '</b>' : nama ? 'Printer terakhir: <b>' + esc(nama) + '</b>' : 'Belum ada printer'}</div><button class="btn btn-hantu btn-kecil" id="skPilih">${btTerhubung() || nama ? 'Ganti' : 'Hubungkan'}</button>`
+      : st.metode === 'rawbt' ? `${ic('info', 'warna-primer')}<div class="isi-1">Pastikan aplikasi <b>RawBT</b> terpasang & printer sudah dipasangkan di RawBT.</div>`
+        : `${ic('info', 'warna-primer')}<div class="isi-1">Pilih printer kasir di dialog cetak, ukuran kertas ${st.lebar} mm, margin <b>None</b>.</div>`;
+    const b = el.querySelector('#skPilih');
+    if (b) b.onclick = e => denganTombol(e.currentTarget, async () => { try { await btHubungkan(true); toast('Printer terhubung.'); } catch (er) { if (er && er.name === 'NotFoundError') return; throw er; } finally { status(); } }).catch(() => { });
+  };
+  const gambar = () => { el.querySelector('#skPrev').innerHTML = strukHtml(baris(), op()); status(); };
+  const simpanPref = () => simpanPrefPerangkat({ lebar: st.lebar, metode: st.metode, rangkap: st.rangkap, hemat: st.hemat, templateTerakhir: st.tpl || undefined });
+  const sel = el.querySelector('#skTpl'); if (sel) sel.onchange = () => { st.tpl = sel.value; simpanPref(); gambar(); };
+  el.querySelector('#skLebar').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; st.lebar = Number(b.dataset.l); el.querySelectorAll('#skLebar button').forEach(x => { x.className = 'btn btn-kecil ' + (Number(x.dataset.l) === st.lebar ? 'btn-primer' : 'btn-sekunder'); }); simpanPref(); gambar(); };
+  el.querySelector('#skMetode').onchange = e => { st.metode = e.target.value; simpanPref(); status(); };
+  el.querySelector('#skRangkap').onchange = e => { st.rangkap = Number(e.target.value); simpanPref(); };
+  el.querySelector('#skHemat').onchange = e => { st.hemat = e.target.checked; simpanPref(); gambar(); };
+  el.querySelector('#skCetak').onclick = e => denganTombol(e.currentTarget, async () => {
+    const hasil = await strukCetak(baris(), op(), o.no);
+    if (hasil === 'bluetooth' || hasil === 'rawbt') toast(hasil === 'rawbt' ? 'Dikirim ke RawBT.' : 'Struk terkirim ke printer.');
+    status();
+  }).catch(() => { });
+  el.querySelector('#skPng').onclick = e => denganTombol(e.currentTarget, async () => { const b = await strukPng(baris(), op()); if (b) unduhBlob(b, 'Struk-' + o.no + '.png'); }).catch(() => { });
+  const wa = el.querySelector('#skWa');
+  if (wa) wa.onclick = () => { const a = document.createElement('a'); a.href = 'https://wa.me/' + waNomor(pel.hp) + '?text=' + encodeURIComponent('```\n' + strukTeks(baris(), op()) + '\n```'); a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); };
+  gambar();
+  denganLib('qr', gambar);
+  if (!opsi.isiTemplate) segarkanStruk().then(() => { if (!el.isConnected) return; if (sel) sel.innerHTML = pilihan(); gambar(); });
+  return m;
+}
+
+// ---------- Pengaturan › Printer & Struk (Pemilik) ----------
+const STRUK_BANTUAN = [['[C] [L] [R]', 'Rata tengah / kiri / kanan'], ['[B]', 'Tebal'], ['[2]', 'Huruf 2× (lebar & tinggi)'], ['[H]', 'Tinggi 2× saja'], ['[LR]kiri||kanan', 'Kiri & kanan dalam satu baris'], ['[-]  [=]', 'Garis putus / garis ganda'], ['[BOX]', 'Teks putih di blok hitam (LUNAS, DP)'], ['[QR]isi', 'QR code (kosong = QR verifikasi nota)'], ['[BAR]isi', 'Barcode Code128'], ['[LOGO]', 'Logo usaha (dari Tampilan Nota & Logo)'], ['[FEED]  [CUT]', 'Baris kosong / potong kertas'], ['// teks', 'Komentar, tidak dicetak'], ['{{#ITEM}} … {{/ITEM}}', 'Ulangi untuk setiap item'], ['{{?KUNCI}} … {{/KUNCI}}', 'Tampil hanya bila KUNCI berisi'], ['|rp |angka |tgl |kapital |kecil', 'Format nilai, contoh {{TOTAL|rp}}'], ['|terbilang:rupiah  |kosong0', 'Terbilang / sembunyikan baris bila 0']];
+const STRUK_VAR = 'TOKO_NAMA TOKO_TAGLINE TOKO_ALAMAT TOKO_WA JUDUL NOTA TANGGAL JAM HARI_INI DEADLINE KASIR PELANGGAN PELANGGAN_HP PELANGGAN_ALAMAT ITEM(NAMA VARIAN QTY HARGA SUB SATUAN NO) JUMLAH_ITEM JUMLAH_PCS SUBTOTAL DISKON TOTAL DIBAYAR SISA STATUS LUNAS TEMPO BATAL STATUS_PESANAN REKENING PENUTUP SYARAT KODE URL_VERIFIKASI CATATAN BAYAR_NO BAYAR_TGL BAYAR_JENIS BAYAR_METODE BAYAR_JUMLAH';
+
+function contohPesananStruk() {
+  const nyata = Object.values(S.pesanan).filter(o => !o.sementara && o.items && o.items.length).sort((a, b) => (b.tgl || '').localeCompare(a.tgl || ''))[0];
+  if (nyata) return nyata;
+  const w = (S.warna[0] || { no: '01' }).no;
+  const it = [['M', 12], ['L', 24], ['XL', 12]].map(x => ({ sku: `DWS-${w}-${x[0]}`, qty: x[1], harga: 55000, sub: x[1] * 55000 }));
+  const total = it.reduce((a, x) => a + x.sub, 0);
+  return { no: 'MK-CONTOH-0001', tgl: isoHari(), pel: '', _pel: { nama: 'Contoh Pelanggan', hp: '081234567890', alamat: 'Jl. Contoh No. 1' }, status: 'MASUK', total: total, diskon: 0, dibayar: 1000000, sisa: total - 1000000, kode: 'CONTOH123', oleh: S.user ? S.user.username : '', items: it, bayar: [{ id: 'BYR-CONTOH', tgl: isoHari(), jenis: 'DP', metode: 'Transfer', jml: 1000000 }] };
+}
+
+function setPrinter(isi) {
+  const bisaUbah = pemilik() || bisa('pengaturan', 'penuh');
+  const ui = S.ui.stEditor = Object.assign({ id: 'STRUK', lebar: opsiPrinter().lebar }, S.ui.stEditor || {});
+  const contoh = contohPesananStruk();
+  const tplIni = () => ST.templates.find(t => t.id === ui.id) || ST.templates[0];
+  const gambar = () => {
+    const ta = isi.querySelector('#stIsi');
+    const rows = strukSusun(strukPerintah(ta ? ta.value : tplIni().isi, dataStruk(contoh)), STRUK_KOLOM[ui.lebar]);
+    isi.querySelector('#stPrev').innerHTML = strukHtml(rows, opsiPrinter({ lebar: ui.lebar, hemat: false }));
+  };
+  const tampil = () => {
+    const t = tplIni(); ui.id = t.id;
+    const pr = Object.assign({}, PRINTER_BAWAAN, ST.printer || {});
+    const cek = (k, label) => `<label class="baris kecil"><input type="checkbox" data-pr="${k}" ${pr[k] ? 'checked' : ''} ${bisaUbah ? '' : 'disabled'}> ${label}</label>`;
+    isi.innerHTML = `<div class="kolom-utama lebar-kanan">
+      <div class="kartu struk-editor"><div class="kartu-kepala"><div><h3>${ic('edit_note', 'warna-primer')}Model struk</h3><p>Ubah tata letak tanpa developer. Setiap simpan menjadi versi baru (10 versi terakhir disimpan).</p></div></div>
+        <div class="form-grid dua"><div class="field"><label for="stPilih">Template</label><select id="stPilih">${ST.templates.map(x => `<option value="${esc(x.id)}" ${x.id === t.id ? 'selected' : ''}>${esc(x.id + ' — ' + x.nama)}</option>`).join('')}</select></div>
+          <div class="field"><label for="stNama">Nama</label><input id="stNama" maxlength="60" value="${esc(t.nama)}" ${bisaUbah ? '' : 'readonly'}></div></div>
+        <div class="field"><label for="stIsi">Isi template <span class="mini redup">· versi ${esc(t.versi || 'bawaan')}${t.oleh ? ' oleh ' + esc(t.oleh) : ''}</span></label><textarea id="stIsi" spellcheck="false" ${bisaUbah ? '' : 'readonly'}>${esc(t.isi)}</textarea></div>
+        ${bisaUbah ? `<div class="kumpulan-btn"><button class="btn btn-primer" id="stSimpan">${ic('save')} Simpan</button><button class="btn btn-sekunder" id="stRiwayat">${ic('history')} Riwayat</button><button class="btn btn-sekunder" id="stDuplikat">${ic('add_box')} Duplikat</button><button class="btn btn-hantu" id="stBawaan">${ic('settings_backup_restore')} Kembalikan bawaan</button></div>` : '<p class="kecil redup">Hanya Pemilik yang dapat mengubah template.</p>'}
+        <details class="struk-bantu mt-2"><summary class="tebal kecil">Panduan direktif & variabel</summary><table>${STRUK_BANTUAN.map(x => `<tr><td><code>${esc(x[0])}</code></td><td>${esc(x[1])}</td></tr>`).join('')}</table>
+          <p class="mini mt-1"><b>Variabel:</b> ${esc(STRUK_VAR).split(' ').map(v => `<code>${v}</code>`).join(' ')}</p><p class="mini redup">Baris yang semua variabelnya kosong otomatis disembunyikan.</p></details>
+      </div>
+      <div class="grid" style="gap:14px">
+        <div class="kartu"><div class="kartu-kepala"><h3>${ic('receipt', 'warna-primer')}Pratinjau</h3><div class="struk-seg" id="stLebar" style="width:150px">${[58, 80].map(l => `<button type="button" class="btn btn-kecil ${ui.lebar === l ? 'btn-primer' : 'btn-sekunder'}" data-l="${l}">${l} mm</button>`).join('')}</div></div>
+          <div class="struk-pratinjau" id="stPrev"></div><p class="mini redup mt-1">Contoh data: ${esc(contoh.no)}</p>
+          <button class="btn btn-sekunder btn-penuh mt-1" id="stUji">${ic('print')} Uji cetak</button></div>
+        <div class="kartu"><div class="kartu-kepala"><div><h3>${ic('print', 'warna-primer')}Printer bawaan toko</h3><p>Dipakai semua perangkat, kecuali perangkat yang memilih pengaturannya sendiri saat mencetak.</p></div></div>
+          <div class="form-grid dua"><div class="field"><label for="prLebar">Lebar kertas</label><select id="prLebar" ${bisaUbah ? '' : 'disabled'}>${[58, 80].map(l => `<option value="${l}" ${pr.lebar === l ? 'selected' : ''}>${l} mm</option>`).join('')}</select></div>
+            <div class="field"><label for="prRangkap">Rangkap</label><select id="prRangkap" ${bisaUbah ? '' : 'disabled'}>${[1, 2, 3].map(n => `<option ${pr.rangkap === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+          <div class="field"><label for="prMetode">Metode</label><select id="prMetode" ${bisaUbah ? '' : 'disabled'}>${[['bluetooth', 'Bluetooth langsung (Chrome)'], ['rawbt', 'Aplikasi RawBT (Android)'], ['browser', 'Dialog cetak browser']].map(x => `<option value="${x[0]}" ${pr.metode === x[0] ? 'selected' : ''}>${x[1]}</option>`).join('')}</select></div>
+          <div class="grid g-2" style="gap:6px">${cek('logo', 'Cetak logo')}${cek('qr', 'Cetak QR')}${cek('potong', 'Potong otomatis')}${cek('beep', 'Bunyi beep')}${cek('hemat', 'Ultra hemat kertas')}</div>
+          ${bisaUbah ? `<button class="btn btn-primer btn-penuh mt-2" id="prSimpan">${ic('save')} Simpan pengaturan printer</button>` : ''}
+          <div class="peringatan info mt-2 kecil">${ic('lightbulb')}<div><b>Printer Bluetooth:</b> Chrome di Android/PC dapat mencetak langsung ke printer BLE. Printer Bluetooth Classic (umumnya printer murah 58 mm) → pakai aplikasi <b>RawBT</b>. iPhone → pakai PNG/Dialog cetak.</div></div></div>
+      </div></div>`;
+    const ta = isi.querySelector('#stIsi');
+    ta.addEventListener('input', debounce(gambar, 160));
+    ta.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); const s = ta.selectionStart; ta.setRangeText('  ', s, ta.selectionEnd, 'end'); } });
+    isi.querySelector('#stPilih').onchange = e => { if (ta.value !== tplIni().isi && !confirm('Perubahan belum disimpan akan hilang. Lanjutkan?')) { e.target.value = ui.id; return; } ui.id = e.target.value; tampil(); };
+    isi.querySelector('#stLebar').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; ui.lebar = Number(b.dataset.l); isi.querySelectorAll('#stLebar button').forEach(x => { x.className = 'btn btn-kecil ' + (Number(x.dataset.l) === ui.lebar ? 'btn-primer' : 'btn-sekunder'); }); gambar(); };
+    isi.querySelector('#stUji').onclick = () => bukaStruk(contoh, { isiTemplate: ta.value, judul: 'Uji cetak · ' + tplIni().nama });
+    const aksi = (btn, nama, data, pesanDef) => denganTombol(btn, async () => {
+      const d = await server('stAksi', nama, data, kunci());
+      if (d.templates) { ST.templates = d.templates; simpanSt(); }
+      if (d.printer) { ST.printer = d.printer; simpanSt(); }
+      if (d.idBaru) ui.id = d.idBaru;
+      toast(d.pesan || pesanDef);
+      tampil();
+    }).catch(() => { });
+    if (bisaUbah) {
+      isi.querySelector('#stSimpan').onclick = e => aksi(e.currentTarget, 'struk.simpan', { id: ui.id, nama: isi.querySelector('#stNama').value, isi: ta.value }, 'Tersimpan.');
+      isi.querySelector('#stDuplikat').onclick = e => aksi(e.currentTarget, 'struk.duplikat', { id: ui.id }, 'Diduplikat.');
+      isi.querySelector('#stBawaan').onclick = e => { const b = e.currentTarget; konfirmasi('Kembalikan template <b>' + esc(ui.id) + '</b> ke bawaan? Versi sekarang tetap tersimpan di riwayat.', { ok: 'Kembalikan', ikon: 'settings_backup_restore' }).then(y => { if (y) aksi(b, 'struk.reset', { id: ui.id }, 'Dikembalikan.'); }); };
+      isi.querySelector('#stRiwayat').onclick = e => denganTombol(e.currentTarget, async () => {
+        const r = await server('stAksi', 'struk.detail', { id: ui.id });
+        const m = modal({
+          judul: 'Riwayat versi · ' + ui.id, ikon: 'history', lebar: true,
+          isi: `<div class="daftar">${r.map(v => `<div class="item-baris" style="cursor:default"><span class="ikon-bulat">${ic('description')}</span><div class="isi-1"><b>Versi ${v.versi}</b> · ${esc(v.nama)}<div class="mini redup">${tglJam(v.waktu)} · ${esc(v.oleh)}</div></div><button class="btn btn-sekunder btn-kecil" data-lihat="${v.versi}">Lihat</button>${v.versi !== r[0].versi ? `<button class="btn btn-primer btn-kecil" data-pulih="${v.versi}">Pulihkan</button>` : '<span class="pill aman">aktif</span>'}</div>`).join('')}</div><pre id="rvIsi" class="mini mt-2" style="white-space:pre-wrap;max-height:240px;overflow:auto;display:none"></pre>`
+        });
+        m.el.querySelectorAll('[data-lihat]').forEach(b => b.onclick = () => { const p = m.el.querySelector('#rvIsi'); p.style.display = 'block'; p.textContent = r.find(v => v.versi === Number(b.dataset.lihat)).isi; });
+        m.el.querySelectorAll('[data-pulih]').forEach(b => b.onclick = () => { m.tutup(); aksi(isi.querySelector('#stRiwayat'), 'struk.pulihkan', { id: ui.id, versi: Number(b.dataset.pulih) }, 'Dipulihkan.'); });
+      }).catch(() => { });
+      isi.querySelector('#prSimpan').onclick = e => {
+        const d = { lebar: Number(isi.querySelector('#prLebar').value), rangkap: Number(isi.querySelector('#prRangkap').value), metode: isi.querySelector('#prMetode').value };
+        isi.querySelectorAll('[data-pr]').forEach(c => { d[c.dataset.pr] = c.checked; });
+        aksi(e.currentTarget, 'printer.simpan', d, 'Tersimpan.');
+      };
+    }
+    gambar();
+    denganLib('qr', gambar);
+  };
+  tampil();
+  segarkanStruk(true).then(() => { if (isi.isConnected && S.ui.pengaturan && S.ui.pengaturan.tab === 'printer') tampil(); });
+}
+
+// ==================================================================
+// 21c. RESET DATA DENGAN AUTENTIKASI BERLAPIS (khusus Pemilik)
+// ==================================================================
+function pasangZonaReset(isi) {
+  if (!pemilik()) return;
+  isi.insertAdjacentHTML('beforeend', `<div class="kartu zona-bahaya mt-2"><div class="kartu-kepala"><div><h3>${ic('warning', 'warna-habis')}Zona berbahaya · Reset data transaksi</h3>
+      <p>Mengosongkan pesanan, pembayaran, stok, produksi, kas, gaji, dan log agar aplikasi kembali bersih seperti baru. Master SKU, warna, harga, pengguna, peran, pengaturan, logo, template struk, dan akun kas <b>tetap</b>. Backup otomatis dibuat lebih dulu.</p></div></div>
+    <button class="btn btn-bahaya" id="rsMulai">${ic('lock_reset')} Reset data…</button></div>`);
+  isi.querySelector('#rsMulai').onclick = () => wizardReset();
+}
+
+function wizardReset() {
+  const opsi = { pelanggan: true, karyawan: true, berkas: true, hpp: true };
+  const m = modal({
+    judul: 'Reset data transaksi', ikon: 'warning',
+    isi: `<div class="peringatan habis mb-2">${ic('warning')}<div><b>Tindakan ini mengosongkan data.</b> Semua pengguna akan keluar otomatis. Backup spreadsheet dibuat di folder Backup sehingga masih bisa dipulihkan dari menu Backup.</div></div>
+      <div class="grid g-2 kecil mb-2"><div class="sub-kartu"><b class="warna-habis">Dikosongkan</b><div class="mini">Pesanan & item · pembayaran · buku stok & opname (stok jadi 0) · produksi · kas & utang · gaji & kasbon · persetujuan · log · sesi login · penomoran mulai 0001</div></div>
+        <div class="sub-kartu"><b class="warna-aman">Tetap</b><div class="mini">700 SKU & harga · 50 warna · pengguna & sandi · peran & izin · pengaturan, nota & logo · template struk & printer · akun kas (saldo awal)</div></div></div>
+      <div class="grid" style="gap:6px"><b class="kecil">Ikut dikosongkan juga:</b>
+        ${[['pelanggan', 'Data pelanggan'], ['karyawan', 'Data karyawan'], ['berkas', 'Berkas Drive (nota PDF, bukti bayar, slip, ekspor) → Sampah'], ['hpp', 'Kembalikan HPP semua SKU ke nilai awal']].map(x => `<label class="baris kecil"><input type="checkbox" data-op="${x[0]}" checked> ${x[1]}</label>`).join('')}</div>
+      <label class="baris kecil mt-2" style="font-weight:700"><input type="checkbox" id="rsPaham"> Saya mengerti dan ingin melanjutkan ke pertanyaan autentikasi.</label>`,
+    kaki: `<button class="btn btn-sekunder" data-tutup>Batal</button><button class="btn btn-bahaya" id="rsLanjut" disabled>Lanjut ${ic('arrow_forward')}</button>`
+  });
+  const lanjut = m.el.querySelector('#rsLanjut');
+  m.el.querySelector('#rsPaham').onchange = e => { lanjut.disabled = !e.target.checked; };
+  lanjut.onclick = e => denganTombol(e.currentTarget, async () => {
+    m.el.querySelectorAll('[data-op]').forEach(c => { opsi[c.dataset.op] = c.checked; });
+    const t = await server('mulaiReset');
+    m.tutup();
+    tanyaAutentikasi(t, opsi);
+  }).catch(() => { });
+}
+
+function tanyaAutentikasi(t, opsi) {
+  let sisa = t.detik, timer = null;
+  const q = (n, id, label, attr, bantu) => `<div class="field"><label for="${id}"><span class="nomor">${n}</span>${label}</label><input id="${id}" ${attr || ''} autocomplete="off" spellcheck="false">${bantu ? `<span class="bantu">${bantu}</span>` : ''}</div>`;
+  const m = modal({
+    judul: 'Autentikasi reset (5 pertanyaan)', ikon: 'shield',
+    isi: `<div class="peringatan tipis mb-2">${ic('lock')}<div>Jawab semua pertanyaan dengan benar. Sisa percobaan: <b id="raSisa">${t.sisaPercobaan}</b> — salah 3 kali, fitur reset terkunci 30 menit. Setiap percobaan tercatat di Log Aktivitas.</div></div>
+      <form class="reset-tanya" id="raForm" autocomplete="off">
+        ${q(1, 'raUser', 'Username akun Anda', '')}
+        ${q(2, 'raSandi', 'Kata sandi akun Pemilik', 'type="password"')}
+        ${q(3, 'raUsaha', 'Nama usaha (persis seperti di Pengaturan)', '', 'Huruf besar/kecil tidak dibedakan.')}
+        ${q(4, 'raFrasa', 'Ketik kalimat berikut persis: <b>' + esc(t.frasa) + '</b>', '', 'Huruf kapital, tanpa tanda kutip.')}
+        <div class="field"><label for="raKode"><span class="nomor">5</span>Ketik kode verifikasi di bawah</label><div class="baris bungkus"><span class="kode-tantangan" aria-label="Kode ${esc(t.kode.split('').join(' '))}">${esc(t.kode)}</span><span class="pill tipis" id="raWaktu"></span></div><input id="raKode" maxlength="6" style="text-transform:uppercase;letter-spacing:.3em;font-weight:700" class="mt-1"></div>
+      </form>`,
+    kaki: `<button class="btn btn-sekunder" data-tutup>Batal</button><button class="btn btn-bahaya" id="raOk" disabled>${ic('delete')} Reset sekarang</button>`,
+    saatTutup: () => clearInterval(timer)
+  });
+  const el = m.el, ok = el.querySelector('#raOk');
+  const v = id => el.querySelector(id).value;
+  const periksa = () => { ok.disabled = !(sisa > 0 && v('#raUser').trim() && v('#raSandi') && v('#raUsaha').trim() && v('#raFrasa').trim() === t.frasa && v('#raKode').trim().length === 6); };
+  el.querySelector('#raForm').addEventListener('input', periksa);
+  el.querySelector('#raForm').addEventListener('submit', e => { e.preventDefault(); if (!ok.disabled) ok.click(); });
+  const jam = () => { const w = el.querySelector('#raWaktu'); if (!w) return; w.textContent = sisa > 0 ? 'berlaku ' + Math.floor(sisa / 60) + ':' + String(sisa % 60).padStart(2, '0') : 'kedaluwarsa — tutup & mulai lagi'; w.className = 'pill ' + (sisa > 0 ? 'tipis' : 'habis'); periksa(); };
+  timer = setInterval(() => { sisa--; jam(); if (sisa <= 0) clearInterval(timer); }, 1000);
+  jam();
+  ok.onclick = () => konfirmasi('Terakhir: kosongkan data sekarang? Proses ±30–60 detik dan Anda akan keluar otomatis.', { ok: 'Ya, reset', bahaya: true, ikon: 'warning' }).then(y => {
+    if (!y) return;
+    denganTombol(ok, async () => {
+      const jawaban = { username: v('#raUser'), sandi: v('#raSandi'), namaUsaha: v('#raUsaha'), frasa: v('#raFrasa').trim(), kode: v('#raKode').trim().toUpperCase() };
+      try {
+        const d = await server('resetData', jawaban, opsi, kunci());
+        clearInterval(timer); m.tutup();
+        selesaiReset(d);
+      } catch (e) {
+        el.querySelector('#raSandi').value = ''; periksa();
+        const mt = String(e.message || '').match(/Sisa percobaan: (\d)/);
+        if (mt) el.querySelector('#raSisa').textContent = mt[1];
+        if (e.kode === 'TERKUNCI' || /dikunci/.test(e.message || '')) { clearInterval(timer); m.tutup(); }
+        throw e;
+      }
+    }).catch(() => { });
+  });
+}
+
+function selesaiReset(d) {
+  try { Object.keys(localStorage).filter(k => k.indexOf('mk_data_') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { }
+  S.token = null; simpanToken(null); S.user = null; S.hal = 'beranda';
+  _modal.slice().forEach(x => x.tutup());
+  tampilkanLogin('Data sudah dikosongkan. Silakan login kembali.');
+  modal({
+    judul: 'Reset selesai', ikon: 'task_alt',
+    isi: `<div class="peringatan aman mb-2">${ic('check_circle')}<div>${esc(d.pesan || 'Data berhasil dikosongkan.')}</div></div><p class="kecil">${num(d.berkas)} berkas Drive dipindah ke Sampah. Backup sebelum reset tersimpan di folder Backup:</p>${d.backup ? `<p class="kecil"><a href="${esc(d.backup)}" target="_blank" rel="noopener">${ic('open_in_new')} Buka backup sebelum reset</a></p>` : ''}`,
+    kaki: '<button class="btn btn-primer" data-tutup>Mengerti</button>'
+  });
+}
+
+// ==================================================================
 // 22. LAYAR PENGATURAN
 // ==================================================================
 const GRUP_SET = [
-  ['Identitas usaha (nota)', 'storefront', [['NAMA_USAHA', 'Nama usaha'], ['TAGLINE', 'Tagline'], ['ALAMAT', 'Alamat'], ['NO_HP_USAHA', 'No WhatsApp usaha'], ['LOGO_URL', 'URL logo (https://…)'], ['SYARAT_NOTA', 'Ketentuan di nota', 'area']]],
   ['Operasional', 'tune', [['LEAD_TIME_HARI', 'Lead time produksi (hari)', 'angka'], ['TARGET_PRODUKSI_MINGGUAN', 'Target produksi / minggu (pcs)', 'angka'], ['TARGET_OMZET_BULANAN', 'Target omzet / bulan (Rp)', 'angka'], ['HARI_STOK_MATI', 'Stok mati bila tak keluar (hari)', 'angka'], ['BATAS_PENGELUARAN_ADMIN', 'Batas pengeluaran Admin (Rp)', 'angka'], ['ATURAN_DP_BATAL', 'Aturan DP saat batal', ['tanya', 'refund', 'hangus']]]],
   ['Penomoran dokumen', 'tag', [['PREFIKS_PESANAN', 'Awalan pesanan'], ['PREFIKS_BAYAR', 'Awalan pembayaran'], ['PREFIKS_BATCH', 'Awalan batch'], ['PREFIKS_KAS', 'Awalan kas']]],
   ['Keamanan & sistem', 'shield', [['SESI_JAM', 'Masa sesi login (jam)', 'angka'], ['IDLE_MENIT', 'Logout otomatis bila diam (menit)', 'angka'], ['MAKS_GAGAL_LOGIN', 'Batas gagal login', 'angka'], ['KUNCI_MENIT', 'Lama akun terkunci (menit)', 'angka'], ['MASA_BACKUP_HARI', 'Simpan backup harian (hari)', 'angka'], ['ZONA_WAKTU', 'Zona waktu', ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura']]]]
@@ -2587,7 +3265,7 @@ const LEVEL_LABEL = { tidak: '❌ Tidak', lihat: '👁 Lihat', usul: '📝 Usul'
 HAL.pengaturan = {
   render() {
     const tabs = [];
-    if (bisa('pengaturan')) tabs.push(['usaha', 'Usaha', 'storefront'], ['pengguna', 'Pengguna', 'group'], ['peran', 'Peran & Izin', 'admin_panel_settings'], ['warna', 'Warna', 'palette'], ['harga', 'Harga & Stok Min', 'sell'], ['backup', 'Backup', 'backup'], ['migrasi', 'Migrasi Data', 'move_up'], ['sistem', 'Sistem', 'build']);
+    if (bisa('pengaturan')) tabs.push(['nota', 'Tampilan Nota & Logo', 'receipt_long'], ['printer', 'Printer & Struk', 'print'], ['usaha', 'Operasional', 'tune'], ['pengguna', 'Pengguna', 'group'], ['peran', 'Peran & Izin', 'admin_panel_settings'], ['warna', 'Warna', 'palette'], ['harga', 'Harga & Stok Min', 'sell'], ['backup', 'Backup', 'backup'], ['migrasi', 'Migrasi Data', 'move_up'], ['sistem', 'Sistem', 'build']);
     if (bisa('log')) tabs.push(['log', 'Log Aktivitas', 'history']);
     const ui = S.ui.pengaturan = Object.assign({ tab: tabs[0][0] }, S.ui.pengaturan || {});
     if (!tabs.some(t => t[0] === ui.tab)) ui.tab = tabs[0][0];
@@ -2597,7 +3275,7 @@ HAL.pengaturan = {
   setelah(el) {
     el.querySelector('#psTab').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; S.ui.pengaturan.tab = b.dataset.t; render('pengaturan'); };
     const isi = el.querySelector('#psIsi');
-    ({ usaha: setUsaha, pengguna: setPengguna, peran: setPeran, warna: setWarna, harga: setHarga, backup: setBackup, migrasi: setMigrasi, sistem: setSistem, log: setLog })[S.ui.pengaturan.tab](isi);
+    ({ nota: setNota, printer: setPrinter, usaha: setUsaha, pengguna: setPengguna, peran: setPeran, warna: setWarna, harga: setHarga, backup: setBackup, migrasi: setMigrasi, sistem: setSistem, log: setLog })[S.ui.pengaturan.tab](isi);
   }
 };
 
@@ -2615,6 +3293,124 @@ function setUsaha(isi) {
     $$('[data-set]', isi).forEach(x => { if (String(S.set[x.dataset.set] === undefined ? '' : S.set[x.dataset.set]) !== x.value) kv[x.dataset.set] = x.value; });
     if (!Object.keys(kv).length) { toast('Tidak ada perubahan.', 'info'); return; }
     denganTombol(e.currentTarget, async () => { const d = await server('simpanPengaturan', kv, k); terima(d); terapkanMerek(); toast('Pengaturan tersimpan.'); }).catch(() => { });
+  };
+}
+
+/** Memperkecil gambar logo di browser agar muat disimpan (≤ ±35 KB), menjaga transparansi PNG. */
+function kecilkanLogo(file) {
+  return new Promise((res, rej) => {
+    if (!file) { rej({ message: 'Pilih berkas gambar.' }); return; }
+    if (!/^image\/(png|jpeg|webp|gif|svg\+xml)$/.test(file.type)) { rej({ message: 'Logo harus berupa gambar PNG, JPG, WEBP, atau SVG.' }); return; }
+    if (file.size > 10 * 1024 * 1024) { rej({ message: 'Ukuran gambar maksimal 10 MB.' }); return; }
+    const r = new FileReader();
+    r.onerror = () => rej({ message: 'Gambar tidak dapat dibaca.' });
+    r.onload = () => {
+      const img = new Image();
+      img.onerror = () => rej({ message: 'Gambar tidak valid.' });
+      img.onload = () => {
+        const coba = (maks, jenis, mutu) => {
+          const k = Math.min(1, maks / Math.max(img.width || maks, img.height || maks));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round((img.width || maks) * k)); c.height = Math.max(1, Math.round((img.height || maks) * k));
+          const ctx = c.getContext('2d');
+          if (jenis === 'image/jpeg') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          return c.toDataURL(jenis, mutu);
+        };
+        const opsi = [[360, 'image/png'], [360, 'image/webp', .9], [280, 'image/png'], [280, 'image/webp', .85], [280, 'image/jpeg', .85], [200, 'image/webp', .8], [200, 'image/jpeg', .8], [160, 'image/jpeg', .75]];
+        for (const o of opsi) { const d = coba(o[0], o[1], o[2]); if (d.length <= 46000 && d.indexOf('data:' + o[1]) === 0) { res(d); return; } }
+        rej({ message: 'Logo terlalu detail untuk disimpan. Gunakan gambar yang lebih sederhana.' });
+      };
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+
+/** Tab Tampilan Nota: identitas usaha, logo, warna, rekening, ketentuan + pratinjau langsung. */
+function setNota(isi) {
+  const k = kunci();
+  const nilai = key => (S.set[key] === undefined || S.set[key] === null ? '' : String(S.set[key]));
+  const draf = { LOGO_DATA: nilai('LOGO_DATA') };
+  const contoh = () => {
+    const nyata = Object.values(S.pesanan).filter(o => !o.sementara && o.items.length).sort((a, b) => (b.tgl || '').localeCompare(a.tgl || ''))[0];
+    if (nyata) return nyata;
+    const w = (S.warna[0] || { no: '01' }).no, w2 = (S.warna[4] || { no: '05' }).no;
+    const it = [['DWS', w, 'M', 12, 55000], ['DWS', w, 'L', 24, 55000], ['DWS', w, 'XL', 12, 55000], ['DWS', w2, '2XL', 6, 60000]].map(x => ({ sku: `${x[0]}-${x[1]}-${x[2]}`, qty: x[3], harga: x[4], sub: x[3] * x[4], ds: x[3], pp: 0 }));
+    const total = it.reduce((a, x) => a + x.sub, 0);
+    return { no: 'MK-CONTOH-0001', tgl: isoHari(), pel: '', _pel: { nama: 'Contoh Pelanggan', hp: '081234567890', alamat: 'Jl. Contoh No. 1' }, status: 'MASUK', total: total, diskon: 0, dibayar: 1000000, sisa: total - 1000000, kode: 'CONTOH123', deadline: '', items: it, bayar: [] };
+  };
+  const f = (key, label, jenis, bantu) => {
+    const v = nilai(key);
+    if (jenis === 'area') return `<div class="field"><label for="nt_${key}">${label}</label><textarea id="nt_${key}" data-nt="${key}" rows="3">${esc(v)}</textarea>${bantu ? `<span class="bantu">${bantu}</span>` : ''}</div>`;
+    if (jenis === 'yatidak') return `<label class="cek-baris"><input type="checkbox" data-nt="${key}" data-cek ${v !== 'tidak' ? 'checked' : ''}> ${label}</label>`;
+    return `<div class="field"><label for="nt_${key}">${label}</label><input id="nt_${key}" data-nt="${key}" value="${esc(v)}">${bantu ? `<span class="bantu">${bantu}</span>` : ''}</div>`;
+  };
+  isi.innerHTML = `<div class="kolom-utama lebar-kanan" style="grid-template-columns:minmax(0,1fr)">
+    <div class="grid g-2" style="align-items:start">
+      <div class="grid" style="gap:14px">
+        <div class="kartu"><div class="kartu-kepala"><div><h3>${ic('image', 'warna-primer')}Logo usaha</h3><p>Tampil di nota, slip gaji, layar login, dan menu samping. Gambar otomatis diperkecil.</p></div></div>
+          <div class="baris bungkus" style="gap:14px"><div id="ntLogoPrev" style="width:96px;height:96px;border-radius:18px;background:#fff;border:1px dashed var(--garis);display:grid;place-items:center;overflow:hidden"></div>
+            <div class="isi-1"><input type="file" id="ntLogoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="mb-1"><div class="kumpulan-btn"><button class="btn btn-hantu btn-kecil" id="ntLogoHapus">${ic('delete')} Hapus logo</button></div>
+              <p class="mini redup mt-1">Saran: PNG latar transparan, bentuk persegi/lebar, minimal 300 px.</p></div></div></div>
+        <div class="kartu"><div class="kartu-kepala"><h3>${ic('storefront', 'warna-primer')}Identitas di nota</h3></div><div class="form-grid">
+          ${f('NAMA_USAHA', 'Nama usaha')}${f('TAGLINE', 'Tagline / jenis usaha')}${f('ALAMAT', 'Alamat')}${f('NO_HP_USAHA', 'No WhatsApp usaha')}</div></div>
+        <div class="kartu"><div class="kartu-kepala"><h3>${ic('palette', 'warna-primer')}Gaya & isi nota</h3></div><div class="form-grid">
+          ${f('NOTA_JUDUL', 'Judul nota', '', 'Mis. NOTA PENJUALAN, INVOICE, FAKTUR')}
+          <div class="field"><label for="ntWarna">Warna aksen</label><div class="baris"><input type="color" id="ntWarna" value="${esc(nilai('NOTA_WARNA') || '#4F46E5')}"><input id="nt_NOTA_WARNA" data-nt="NOTA_WARNA" value="${esc(nilai('NOTA_WARNA') || '#4F46E5')}" maxlength="7" style="max-width:130px"></div>
+            <div class="baris bungkus mt-1">${['#4F46E5', '#7C3AED', '#DB2777', '#DC2626', '#EA580C', '#059669', '#0891B2', '#1E293B'].map(c => `<button type="button" class="btn btn-hantu btn-ikon btn-kecil" data-warna="${c}" aria-label="Warna ${c}"><span class="swatch" style="background:${c}"></span></button>`).join('')}</div></div>
+          ${f('NOTA_REKENING', 'Info rekening pembayaran', 'area', 'Mis. BCA 1234567890 a.n. Mandar Konveksi — kosongkan bila tidak perlu.')}
+          ${f('SYARAT_NOTA', 'Ketentuan / syarat', 'area')}
+          ${f('NOTA_PENUTUP', 'Kalimat penutup')}
+          ${f('NOTA_TAMPIL_QR', 'Tampilkan QR verifikasi', 'yatidak')}${f('NOTA_TAMPIL_TTD', 'Tampilkan kolom tanda tangan', 'yatidak')}</div></div>
+      </div>
+      <div class="kartu" style="position:sticky;top:calc(var(--topbar-h) + 12px)"><div class="kartu-kepala"><div><h3>${ic('visibility', 'warna-primer')}Pratinjau langsung</h3><p>Berubah seketika saat Anda mengetik</p></div><button class="btn btn-sekunder btn-kecil" id="ntCetak">${ic('print')} Uji cetak</button></div>
+        <div id="ntPrev" style="background:#EEF0F8;border-radius:16px;padding:10px;max-height:75vh;overflow:auto"></div>
+        <button class="btn btn-primer btn-penuh btn-besar mt-2" id="ntSimpan">${ic('save')} Simpan tampilan nota</button></div>
+    </div></div>`;
+  const ambil = () => {
+    const o = { LOGO_DATA: draf.LOGO_DATA };
+    $$('[data-nt]', isi).forEach(x => { o[x.dataset.nt] = x.hasAttribute('data-cek') ? (x.checked ? 'ya' : 'tidak') : x.value; });
+    if (draf.LOGO_DATA) o.LOGO_URL = '';
+    return o;
+  };
+  const gambar = () => {
+    const t = ambil();
+    const lg = logoUsaha(Object.assign({}, S.set, t));
+    isi.querySelector('#ntLogoPrev').innerHTML = lg ? `<img src="${esc(lg)}" alt="Logo" style="max-width:100%;max-height:100%;object-fit:contain">` : `<span class="mini redup tengah">Belum ada logo</span>`;
+    isi.querySelector('#ntPrev').innerHTML = htmlNota(contoh(), true, t);
+  };
+  gambar();
+  denganLib('qr', gambar);
+  const tunda = debounce(gambar, 150);
+  isi.addEventListener('input', e => {
+    if (e.target.id === 'ntWarna') isi.querySelector('#nt_NOTA_WARNA').value = e.target.value.toUpperCase();
+    if (e.target.id === 'nt_NOTA_WARNA' && /^#[0-9A-Fa-f]{6}$/.test(e.target.value)) isi.querySelector('#ntWarna').value = e.target.value;
+    tunda();
+  });
+  isi.addEventListener('change', e => { if (e.target.hasAttribute('data-cek')) gambar(); });
+  isi.querySelectorAll('[data-warna]').forEach(b => b.onclick = () => { isi.querySelector('#nt_NOTA_WARNA').value = b.dataset.warna; isi.querySelector('#ntWarna').value = b.dataset.warna; gambar(); });
+  isi.querySelector('#ntLogoFile').onchange = async e => {
+    try { draf.LOGO_DATA = await kecilkanLogo(e.target.files[0]); gambar(); toast('Logo siap — tekan Simpan untuk menerapkan.', 'info'); }
+    catch (er) { toast(er.message, 'galat'); e.target.value = ''; }
+  };
+  isi.querySelector('#ntLogoHapus').onclick = () => { draf.LOGO_DATA = ''; draf.hapus = true; isi.querySelector('#ntLogoFile').value = ''; gambar(); };
+  isi.querySelector('#ntCetak').onclick = () => cetakHtml(htmlNota(contoh(), false, ambil()), 'Uji cetak nota');
+  isi.querySelector('#ntSimpan').onclick = e => {
+    const t = ambil();
+    if (!/^#[0-9A-Fa-f]{6}$/.test(t.NOTA_WARNA)) return tandaiGalat(isi.querySelector('#nt_NOTA_WARNA'), 'Gunakan kode HEX, mis. #4F46E5');
+    if (!String(t.NAMA_USAHA).trim()) return tandaiGalat(isi.querySelector('#nt_NAMA_USAHA'), 'Nama usaha wajib diisi.');
+    if (draf.hapus && !draf.LOGO_DATA) t.LOGO_URL = '';
+    const kv = {};
+    Object.keys(t).forEach(x => { if (nilai(x) !== String(t[x])) kv[x] = t[x]; });
+    if (!Object.keys(kv).length) { toast('Tidak ada perubahan.', 'info'); return; }
+    denganTombol(e.currentTarget, async () => {
+      const d = await server('simpanPengaturan', kv, k);
+      terima(d);
+      PUBLIK = Object.assign({}, PUBLIK, { NAMA_USAHA: S.set.NAMA_USAHA, TAGLINE: S.set.TAGLINE, LOGO_URL: S.set.LOGO_URL, LOGO_DATA: S.set.LOGO_DATA });
+      try { localStorage.setItem('mk_publik', JSON.stringify(PUBLIK)); } catch (er) { }
+      terapkanMerek(); toast('Tampilan nota & logo tersimpan.');
+    }).catch(() => { });
   };
 }
 
@@ -2783,6 +3579,7 @@ function setSistem(isi) {
   isi.querySelector('#rkCek').onclick = e => rek(false, e.currentTarget);
   isi.querySelector('#rkFix').onclick = e => rek(true, e.currentTarget);
   isi.querySelector('#sbSinkron').onclick = e => denganTombol(e.currentTarget, async () => { await muatUlangDiam(); toast('Data terbaru dimuat.'); }).catch(() => { });
+  pasangZonaReset(isi);
 }
 
 function setLog(isi) {

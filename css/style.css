@@ -426,6 +426,7 @@ button.item-baris:hover, .item-baris.klik:hover { background: var(--kaca-kuat); 
 .nota .uk { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .nota .uk span { background: #F4F3FF; border-radius: 6px; padding: 1px 6px; font-size: 11px; font-weight: 700; }
 .nota .total td { border: 0; padding: 4px 8px; }
+.nota .logo-nota { max-height: 58px; max-width: 150px; object-fit: contain; flex: none; }
 .nota .qr { width: 104px; height: 104px; }
 .nota .qr img, .nota .qr svg { width: 100%; height: 100%; }
 .cap-lunas { display: inline-block; border: 3px dashed #10B981; color: #10B981; font-weight: 900; padding: 4px 12px; border-radius: 10px; transform: rotate(-8deg); letter-spacing: .1em; }
@@ -519,6 +520,16 @@ button.item-baris:hover, .item-baris.klik:hover { background: var(--kaca-kuat); 
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* Kotak jumlah per ukuran: tanpa spinner, angka tidak terpotong; 4 kolom di laptop sempit */
+.sel-ukuran input { padding: 6px 2px; -moz-appearance: textfield; }
+.sel-ukuran input::-webkit-outer-spin-button, .sel-ukuran input::-webkit-inner-spin-button,
+input.sel-input::-webkit-outer-spin-button, input.sel-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+input.sel-input { -moz-appearance: textfield; }
+@media (min-width: 1024px) and (max-width: 1439px) {
+  .kolom-utama.lebar-kanan .grid-ukuran { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .kolom-utama.lebar-kanan .grid-ukuran.enam { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 /* ---------- 13. Cetak (nota / laporan) ---------- */
