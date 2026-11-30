@@ -58,7 +58,7 @@ const kontras = hex => { const h = String(hex || '#999').replace('#', ''); const
 
 // SKU
 const parseSku = id => { const p = String(id).split('-'); return { k: p[0], w: p[1], u: p[2] }; };
-const namaKat = k => (S.kat[k] && S.kat[k].nama) || k;
+const namaKat = k => (S.kat[k] && S.kat[k].nama) || (S.katNama && S.katNama[k]) || k;
 const namaWarna = w => (S.wMap[w] && S.wMap[w].nama) || w;
 const hexWarna = w => (S.wMap[w] && S.wMap[w].hex) || '#999';
 const swatch = (w, besar) => `<span class="swatch ${besar ? 'besar' : ''}" style="background:${esc(hexWarna(w))}" title="${esc(namaWarna(w))}"></span>`;
@@ -215,6 +215,8 @@ function setMaster(m) {
   S.sku = {};
   (m.sku || []).forEach(x => { S.sku[x[0]] = { h: x[1], hpp: x[2], min: x[3], a: x[4] }; });
   S.kat = m.kategori || {};
+  S.katNama = m.namaKategori || {};
+  S.jenis = m.jenis || [];
 }
 /** Memuat state dari objek bootstrap (dari server atau cache lokal). */
 function muat(b) {
@@ -628,7 +630,7 @@ function cariGlobal(q) {
       .forEach(p => hasil.push(['Pelanggan', `<button type="button" data-aksi="lihat-pelanggan" data-id="${esc(p.id)}">${ic('person')}<div class="isi-1"><b>${esc(p.nama)}</b><div class="mini redup">${esc(p.hp || '')}</div></div></button>`]));
   }
   S.warna.filter(w => (w.no + ' ' + w.nama).toLowerCase().includes(q)).slice(0, 5)
-    .forEach(w => hasil.push(['Warna / Stok', `<button type="button" data-aksi="lihat-warna" data-w="${esc(w.no)}">${swatch(w.no)}<div class="isi-1"><b>${esc(w.no)} ${esc(w.nama)}</b><div class="mini redup">Dewasa ${ang(totalWarna('DWS', w.no))} pcs · Anak ${ang(totalWarna('ANK', w.no))} pcs tersedia</div></div></button>`]));
+    .forEach(w => hasil.push(['Warna / Stok', `<button type="button" data-aksi="lihat-warna" data-w="${esc(w.no)}">${swatch(w.no)}<div class="isi-1"><b>${esc(w.no)} ${esc(w.nama)}</b><div class="mini redup">${Object.keys(S.kat).map(k => [k, totalWarna(k, w.no)]).filter((x, i) => x[1] > 0 || i < 2).slice(0, 3).map(x => esc(namaKat(x[0])) + ' ' + ang(x[1])).join(' · ')} pcs tersedia</div></div></button>`]));
   if (!hasil.length) {
     box.innerHTML = `<div class="kosong kecil">Tidak ada hasil di data yang termuat.${bisa('pesanan') ? `<br><button class="btn btn-sekunder btn-kecil mt-1" data-aksi="cari-server" data-q="${esc(q)}">${ic('cloud_sync')} Cari di arsip server</button>` : ''}</div>`;
   } else {
@@ -961,7 +963,7 @@ function kartuWarnaLaris() {
   const top = Object.keys(per).sort((a, b) => per[b] - per[a]).slice(0, 5);
   return `<div class="kartu"><div class="kartu-kepala"><div><h3>${ic('palette', 'warna-primer')}Warna Terlaris</h3><p>30 hari terakhir · dari ${S.warna.length} warna</p></div></div>
     ${top.length ? `<div class="daftar">${top.map(w => {
-      const t = totalWarna('DWS', w) + totalWarna('ANK', w);
+      const t = Object.keys(S.kat).reduce((a, k) => a + totalWarna(k, w), 0);
       return `<div><div class="baris-antara kecil"><span class="baris">${swatch(w)}<b>${esc(w)} ${esc(namaWarna(w))}</b><span class="pill ${t <= 10 ? 'habis' : t <= 40 ? 'tipis' : 'aman'}">Stok ${ang(t)}</span></span><span class="tabnum"><b>${ang(per[w])}</b> pcs <span class="redup">(${persen(per[w] / tot, 0)})</span></span></div><div class="batang mt-1"><i style="width:${Math.max(4, per[w] / per[top[0]] * 100)}%;background:${esc(hexWarna(w))}"></i></div></div>`;
     }).join('')}</div>` : `<div class="kosong">${ic('bar_chart')}Belum ada penjualan 30 hari terakhir.</div>`}</div>`;
 }
@@ -1110,7 +1112,7 @@ HAL['pesanan-form'] = {
           <div class="kartu">
             <div class="kartu-kepala"><h3><span class="pill">2</span> Warna & Ukuran</h3>
               <div class="legenda"><span><i style="background:var(--aman)"></i>Aman</span><span><i style="background:var(--tipis)"></i>Menipis</span><span><i style="background:var(--habis)"></i>Habis / produksi</span></div></div>
-            <div class="tab-bar terang mb-2" id="fpKat">${Object.keys(S.kat).map(k => `<button type="button" data-k="${k}" class="${F.kat === k ? 'aktif' : ''}">Kaos ${esc(S.kat[k].nama)} (${S.kat[k].ukuran.length} ukuran)</button>`).join('')}</div>
+            <div class="mb-2">${pemilihKat('fpKat', F.kat)}</div>
             <div id="fpBlok" class="daftar"></div>
             <div class="baris bungkus mt-2">
               <button class="btn btn-sekunder" id="fpTambahWarna">${ic('add_circle')} Tambah warna</button>
@@ -1132,7 +1134,8 @@ HAL['pesanan-form'] = {
     el.querySelector('#fpDl').onchange = e => { F.deadline = e.target.value; };
     el.querySelector('#fpCat').oninput = e => { F.catatan = e.target.value; };
     el.querySelector('#fpPelBaru').onclick = () => formPelanggan(null, p => { F.pel = p.id; gambarPelangganForm(); });
-    el.querySelector('#fpKat').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; F.kat = b.dataset.k; $$('#fpKat button').forEach(x => x.classList.toggle('aktif', x === b)); };
+    F.kat = katAman(F.kat);
+    ikatPemilihKat(el.querySelector('#fpKat'), k => { F.kat = k; });
     el.querySelector('#fpTambahWarna').onclick = () => pilihWarna();
     el.querySelector('#fpCepat').onclick = e => { const b = e.target.closest('[data-w]'); if (b) tambahBlok(F.kat, b.dataset.w); };
   },
@@ -1643,7 +1646,7 @@ function htmlKontrolMatriks() {
   const ui = S.ui.stok;
   const seg = (nama, opsi) => `<div class="tab-bar terang" data-seg="${nama}">${opsi.map(o => `<button type="button" data-v="${o[0]}" class="${ui[nama] === o[0] ? 'aktif' : ''}">${o[1]}</button>`).join('')}</div>`;
   return `<div class="kartu"><div class="baris bungkus mb-2" style="gap:10px">
-      ${seg('kat', Object.keys(S.kat).map(k => [k, S.kat[k].nama]))}
+      ${pemilihKat('stKat', ui.kat)}
       ${seg('lihat', [['tersedia', 'Tersedia'], ['fisik', 'Fisik'], ['cadang', 'Dicadangkan']])}
       ${seg('filter', [['semua', 'Semua'], ['tipis', 'Menipis'], ['habis', 'Habis']])}
       <div class="isi-1" style="min-width:180px"><input type="search" id="stCari" placeholder="Cari warna…" value="${esc(ui.q)}" aria-label="Cari warna"></div></div>
@@ -1652,12 +1655,14 @@ function htmlKontrolMatriks() {
 }
 function ikatMatriks(el) {
   el.querySelectorAll('[data-seg]').forEach(s => s.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; S.ui.stok[s.dataset.seg] = b.dataset.v; s.querySelectorAll('button').forEach(x => x.classList.toggle('aktif', x === b)); gambarMatriks(); });
+  ikatPemilihKat(el.querySelector('#stKat'), k => { S.ui.stok.kat = k; gambarMatriks(); });
   el.querySelector('#stCari').addEventListener('input', debounce(e => { S.ui.stok.q = e.target.value; gambarMatriks(); }, 120));
   el.querySelector('#stMatriks').onclick = e => { const b = e.target.closest('[data-sku]'); if (b) detailSku(b.dataset.sku); };
 }
 function gambarMatriks() {
   const ui = S.ui.stok, wadah = $('#stMatriks');
   if (!wadah) return;
+  ui.kat = katAman(ui.kat);
   const uk = S.kat[ui.kat].ukuran;
   const q = ui.q.trim().toLowerCase();
   const nilai = id => { const s = stokDari(id); return ui.lihat === 'fisik' ? s.f : ui.lihat === 'cadang' ? s.c : s.f - s.c; };
@@ -1736,7 +1741,7 @@ function formKoreksi(id) {
   const m = modal({
     judul: 'Koreksi / retur stok', ikon: 'tune',
     isi: `<div class="form-grid"><div class="form-grid dua">
-        <div class="field"><label for="krKat">Kategori</label><select id="krKat">${Object.keys(S.kat).map(x => `<option value="${x}" ${id && parseSku(id).k === x ? 'selected' : ''}>${esc(S.kat[x].nama)}</option>`).join('')}</select></div>
+        <div class="field"><label for="krKat">Kategori</label><select id="krKat">${opsiKat(id ? parseSku(id).k : '')}</select></div>
         <div class="field"><label for="krUk">Ukuran</label><select id="krUk"></select></div></div>
       <div class="field"><label for="krWarna">Warna</label><select id="krWarna">${S.warna.map(w => `<option value="${w.no}" ${id && parseSku(id).w === w.no ? 'selected' : ''}>${w.no} ${esc(w.nama)}</option>`).join('')}</select></div>
       <div class="form-grid dua"><div class="field"><label for="krJenis">Jenis</label><select id="krJenis"><option value="KOREKSI">Koreksi (±)</option><option value="RETUR">Retur pelanggan (+)</option></select></div>
@@ -1761,11 +1766,11 @@ function formKoreksi(id) {
 
 function htmlOpname(isi) {
   const ui = S.ui.stok;
-  ui.okat = ui.okat || 'DWS';
+  ui.okat = katAman(ui.okat || 'DWS');
   const penuh = bisa('stok_opname', 'penuh');
   isi.innerHTML = `<div class="kartu mb-2" id="opTunggu"></div>
     <div class="kartu"><div class="kartu-kepala"><div><h3>${ic('fact_check', 'warna-primer')}Input hitung fisik</h3><p>Isi hanya sel yang dihitung. Kosong = dilewati. Angka abu-abu = stok fisik sistem.</p></div>
-      <div class="tab-bar terang" id="opKat">${Object.keys(S.kat).map(k => `<button type="button" data-k="${k}" class="${ui.okat === k ? 'aktif' : ''}">${esc(S.kat[k].nama)}</button>`).join('')}</div></div>
+      ${pemilihKat('opKat', ui.okat)}</div>
       <input type="search" id="opCari" placeholder="Saring warna…" class="mb-2">
       <div class="tabel-wrap" style="max-height:60vh" id="opMatriks"></div>
       <div class="form-grid dua mt-2"><div class="field"><label for="opAlasan">Alasan / catatan opname</label><input id="opAlasan" value="Stok opname ${isoHari()}"></div>
@@ -1777,7 +1782,7 @@ function htmlOpname(isi) {
   };
   gambar();
   gambarOpnameTunggu();
-  isi.querySelector('#opKat').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; ui.okat = b.dataset.k; isi.querySelectorAll('#opKat button').forEach(x => x.classList.toggle('aktif', x === b)); gambar(); };
+  ikatPemilihKat(isi.querySelector('#opKat'), k => { ui.okat = k; gambar(); });
   isi.querySelector('#opCari').addEventListener('input', debounce(gambar, 150));
   isi.querySelector('#opMatriks').addEventListener('input', e => { const s = e.target.dataset.sku; if (!s) return; if (e.target.value === '') delete nilaiOp[s]; else nilaiOp[s] = num(e.target.value); });
   const k = kunci();
@@ -1928,7 +1933,7 @@ function formBatchManual() {
   const pilih = {};
   const m = modal({
     judul: 'Batch manual', ikon: 'add', lebar: true,
-    isi: `<div class="form-grid dua mb-2"><div class="field"><label for="bmKat">Kategori</label><select id="bmKat">${Object.keys(S.kat).map(k => `<option value="${k}">${esc(S.kat[k].nama)}</option>`).join('')}</select></div>
+    isi: `<div class="form-grid dua mb-2"><div class="field"><label for="bmKat">Kategori</label><select id="bmKat">${opsiKat('')}</select></div>
       <div class="field"><label for="bmWarna">Warna</label><select id="bmWarna">${S.warna.filter(w => w.aktif).map(w => `<option value="${w.no}">${w.no} ${esc(w.nama)}</option>`).join('')}</select></div></div>
       <div id="bmUk" class="grid-ukuran"></div><button class="btn btn-sekunder mt-2" id="bmTambah">${ic('add')} Tambahkan ke batch</button>
       <div id="bmDaftar" class="mt-2"></div>`,
@@ -3254,6 +3259,163 @@ function selesaiReset(d) {
 }
 
 // ==================================================================
+// 21d. JENIS PRODUK (MODUL ADITIF v2.3) — pemilih jenis bertingkat & pengaturan jenis
+// ==================================================================
+/*
+ * Setiap jenis (mis. Polo Lengan Pendek, OR SD) adalah satu kategori SKU. Pilihan ditampilkan dua tingkat:
+ * Kelompok (Kaos, Polo, Kerah Wangky, Tunik, Oversize, Kaos RIB, Kaos OR) → varian (Lengan Pendek/Panjang, Dewasa/Anak, TK…Umum).
+ */
+const CSS_JENIS = `.pilih-kat{display:grid;gap:6px}.pilih-kat .pk-var{background:transparent;border-style:dashed}
+.pilih-kat .pk-var button{font-size:12.5px}.jenis-grup{border:1px solid var(--kaca-garis);border-radius:14px;padding:10px 12px;background:var(--kaca-lembut)}
+.jenis-grup+.jenis-grup{margin-top:10px}.jenis-baris{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px dashed var(--kaca-garis)}
+.jenis-baris:first-of-type{border-top:0}.jenis-baris .isi-1{min-width:0}.jenis-uk{display:flex;flex-wrap:wrap;gap:6px}
+.jenis-uk label{display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border:1px solid var(--kaca-garis);border-radius:999px;cursor:pointer;font-weight:700;font-size:12.5px;min-height:36px}
+.jenis-uk label:has(input:checked){background:var(--grad-primer);color:#fff;border-color:transparent}.jenis-uk input{accent-color:#fff}`;
+(function () { try { if (!document.getElementById('cssJenis')) document.head.insertAdjacentHTML('beforeend', `<style id="cssJenis">${CSS_JENIS}</style>`); } catch (e) { } })();
+
+/** Jenis aktif dikelompokkan sesuai urutan. [{ kel, kode: [...] }] */
+function kelompokKat() {
+  const out = [];
+  Object.keys(S.kat).forEach(k => {
+    const kel = S.kat[k].kelompok || 'Kaos';
+    let g = out.find(x => x.kel === kel);
+    if (!g) { g = { kel: kel, kode: [] }; out.push(g); }
+    g.kode.push(k);
+  });
+  return out;
+}
+/** Label varian di dalam kelompok: "Polo Lengan Pendek" di kelompok "Polo" → "Lengan Pendek". */
+function labelVarian(k) {
+  const kat = S.kat[k] || {}, nama = kat.nama || k;
+  const kata = String(kat.kelompok || '').toLowerCase().replace(/[()]/g, ' ').split(/\s+/).filter(Boolean);
+  let sisa = nama.split(/\s+/);
+  while (sisa.length > 1 && kata.indexOf(sisa[0].toLowerCase()) >= 0) sisa = sisa.slice(1);
+  return sisa.join(' ');
+}
+const katAman = k => S.kat[k] ? k : Object.keys(S.kat)[0];
+
+function isiPemilihKat(aktif) {
+  aktif = katAman(aktif);
+  const grup = kelompokKat();
+  const gA = grup.find(g => g.kode.indexOf(aktif) >= 0) || grup[0];
+  const satuGrup = grup.length === 1;
+  const kel = satuGrup ? '' : `<div class="tab-bar terang pk-kel" role="tablist" aria-label="Jenis kaos">${grup.map(g => `<button type="button" data-kel="${esc(g.kel)}" class="${g === gA ? 'aktif' : ''}">${esc(g.kel)}${g.kode.length > 1 ? ` <span class="mini" style="opacity:.75">${g.kode.length}</span>` : ''}</button>`).join('')}</div>`;
+  const varian = gA.kode.length > 1 || satuGrup ? `<div class="tab-bar terang pk-var" role="tablist" aria-label="Varian">${gA.kode.map(k => `<button type="button" data-k="${k}" class="${k === aktif ? 'aktif' : ''}">${esc(satuGrup ? S.kat[k].nama : labelVarian(k))} <span class="mini" style="opacity:.75">${S.kat[k].ukuran.length} uk</span></button>`).join('')}</div>` : '';
+  return kel + varian;
+}
+/** HTML pemilih jenis dua tingkat. */
+function pemilihKat(id, aktif) { return `<div class="pilih-kat" id="${id}" data-aktif="${esc(katAman(aktif))}">${isiPemilihKat(aktif)}</div>`; }
+/** Mengikat klik pemilih; onPilih(kode) dipanggil setiap jenis berubah. */
+function ikatPemilihKat(wadah, onPilih) {
+  if (!wadah) return;
+  const ingat = {};
+  wadah.onclick = e => {
+    const bk = e.target.closest('[data-kel]'), bv = e.target.closest('[data-k]');
+    let k = null;
+    if (bv) k = bv.dataset.k;
+    else if (bk) { const g = kelompokKat().find(x => x.kel === bk.dataset.kel); if (g) k = ingat[g.kel] && g.kode.indexOf(ingat[g.kel]) >= 0 ? ingat[g.kel] : g.kode[0]; }
+    if (!k || !S.kat[k]) return;
+    ingat[S.kat[k].kelompok || 'Kaos'] = k;
+    wadah.dataset.aktif = k;
+    wadah.innerHTML = isiPemilihKat(k);
+    onPilih(k);
+  };
+}
+/** <option> berkelompok untuk <select> kategori. */
+function opsiKat(pilih) {
+  return kelompokKat().map(g => `<optgroup label="${esc(g.kel)}">${g.kode.map(k => `<option value="${k}" ${k === pilih ? 'selected' : ''}>${esc(S.kat[k].nama)}</option>`).join('')}</optgroup>`).join('');
+}
+
+// ---------- Pengaturan › Harga & Stok Min: kartu Jenis Kaos ----------
+const UK_UMUM = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', '3XL', '4XL', '5XL'];
+function kartuJenis() {
+  const daftar = S.jenis || [];
+  const grup = [];
+  daftar.forEach(j => { let g = grup.find(x => x.kel === j.kelompok); if (!g) { g = { kel: j.kelompok, isi: [] }; grup.push(g); } g.isi.push(j); });
+  const nAktif = daftar.filter(j => j.aktif).length;
+  const boleh = bisa('pengaturan', 'penuh');
+  return `<div class="kartu mb-2"><div class="kartu-kepala"><div><h3>${ic('checkroom', 'warna-primer')}Jenis kaos yang dijual</h3><p>${nAktif} dari ${daftar.length} jenis aktif. Aktifkan jenis yang Anda jual lalu isi harganya — langsung muncul di Pesanan, Stok & Produksi.</p></div>
+      ${boleh ? `<button class="btn btn-primer" id="jnBaru">${ic('add')} Jenis baru</button>` : ''}</div>
+    ${grup.map(g => `<div class="jenis-grup"><div class="tebal kecil mb-1">${esc(g.kel)}</div>${g.isi.map(j => `<div class="jenis-baris">
+        <div class="isi-1"><b>${esc(j.nama)}</b><div class="mini redup">${esc(j.ukuran.join(' · '))}${j.aktif ? ' · mulai ' + rp(hargaTermurah(j)) : ''}</div></div>
+        <span class="pill ${j.aktif ? 'aman' : 'tipis'}">${j.aktif ? 'Aktif' : 'Belum aktif'}</span>
+        ${boleh ? `<button class="btn ${j.aktif ? 'btn-sekunder' : 'btn-primer'} btn-kecil" data-jenis="${esc(j.kode)}">${j.aktif ? ic('edit') + ' Atur' : ic('check_circle') + ' Aktifkan'}</button>` : ''}</div>`).join('')}</div>`).join('')}
+  </div>`;
+}
+function hargaTermurah(j) {
+  const h = j.ukuran.map(u => (S.sku[`${j.kode}-01-${u}`] || {}).h).filter(x => x > 0);
+  return h.length ? Math.min.apply(null, h) : 0;
+}
+
+function formJenis(kode, setelah) {
+  const j = (S.jenis || []).find(x => x.kode === kode) || null;
+  const keu = bisa('keuangan');
+  const baru = !j, aktifkan = j && !j.aktif;
+  const kelompok = Array.from(new Set((S.jenis || []).map(x => x.kelompok)));
+  let uk = j ? j.ukuran.slice() : ['S', 'M', 'L', 'XL'];
+  const nilai = {};
+  const hargaLama = u => j ? (S.sku[`${j.kode}-01-${u}`] || {}) : {};
+  const m = modal({
+    judul: baru ? 'Jenis kaos baru' : (aktifkan ? 'Aktifkan ' : 'Atur ') + j.nama, ikon: 'checkroom', lebar: true,
+    isi: `<div class="form-grid dua"><div class="field"><label for="jnNama">Nama jenis</label><input id="jnNama" maxlength="40" value="${esc(j ? j.nama : '')}" placeholder="mis. Polo Lengan Panjang"></div>
+        <div class="field"><label for="jnKel">Kelompok</label><input id="jnKel" maxlength="40" list="jnKelList" value="${esc(j ? j.kelompok : '')}" placeholder="mis. Polo"><datalist id="jnKelList">${kelompok.map(k => `<option value="${esc(k)}">`).join('')}</datalist></div></div>
+      <div class="field"><label>Ukuran</label><div class="jenis-uk" id="jnUk"></div>
+        <div class="baris mt-1" style="gap:6px"><input id="jnUkBaru" maxlength="5" placeholder="Ukuran lain (mis. 6XL, 10)" style="max-width:220px;text-transform:uppercase"><button class="btn btn-sekunder btn-kecil" id="jnUkTambah" type="button">${ic('add')} Tambah</button></div></div>
+      <div class="baris-antara bungkus mt-2"><b class="kecil">Harga jual${keu ? ', HPP' : ''} & stok minimum</b>
+        <span class="baris" style="gap:6px"><span class="mini redup">Isi semua:</span><div class="input-rp" style="max-width:150px"><input id="jnIsiSemua" inputmode="numeric" placeholder="harga"></div></span></div>
+      <div class="tabel-wrap mt-1"><table class="tabel"><thead><tr><th>Ukuran</th><th>Harga jual</th><th>Stok min</th></tr></thead><tbody id="jnHarga"></tbody></table></div>
+      ${keu ? `<div class="field mt-2" style="max-width:260px"><label for="jnHpp">HPP awal per pcs ${j && !aktifkan ? '<span class="mini redup">(kosongkan = tidak diubah)</span>' : ''}</label><div class="input-rp"><input id="jnHpp" inputmode="numeric" placeholder="${j && !aktifkan ? 'tidak diubah' : '0'}"></div></div>` : ''}
+      <p class="mini redup mt-1">Harga berlaku untuk semua ${S.warna.length} warna. Pengecualian warna tertentu bisa diatur di "Atur per SKU" di bawah.</p>`,
+    kaki: `${j && j.aktif && !['DWS', 'ANK'].includes(j.kode) ? `<button class="btn btn-hantu" id="jnMati" style="margin-right:auto">${ic('visibility_off')} Nonaktifkan</button>` : ''}<button class="btn btn-sekunder" data-tutup>Batal</button><button class="btn btn-primer" id="jnSimpan">${ic('save')} ${baru || aktifkan ? 'Aktifkan & simpan' : 'Simpan'}</button>`
+  });
+  const el = m.el;
+  const simpanNilai = () => $$('#jnHarga tr', el).forEach(tr => { nilai[tr.dataset.u] = { h: tr.querySelector('[data-k="h"]').value, min: tr.querySelector('[data-k="min"]').value }; });
+  const gambarUk = () => {
+    const semua = Array.from(new Set(UK_UMUM.concat(uk)));
+    el.querySelector('#jnUk').innerHTML = semua.map(u => `<label><input type="checkbox" value="${esc(u)}" ${uk.indexOf(u) >= 0 ? 'checked' : ''}> ${esc(u)}</label>`).join('');
+  };
+  const gambarHarga = () => {
+    el.querySelector('#jnHarga').innerHTML = uk.map(u => {
+      const l = hargaLama(u), n = nilai[u] || {};
+      const h = n.h !== undefined ? n.h : (l.h ? num(l.h).toLocaleString('id-ID') : '');
+      const mn = n.min !== undefined ? n.min : (l.min !== undefined ? num(l.min) : '');
+      return `<tr data-u="${esc(u)}"><td><b>${esc(u)}</b></td><td><div class="input-rp"><input data-k="h" inputmode="numeric" value="${esc(h)}" placeholder="wajib"></div></td><td><input data-k="min" type="number" min="0" value="${esc(mn)}" placeholder="0" style="max-width:110px"></td></tr>`;
+    }).join('') || '<tr><td colspan="3"><div class="kosong kecil">Pilih ukuran dulu.</div></td></tr>';
+    $$('#jnHarga [data-k="h"]', el).forEach(x => x.addEventListener('input', () => formatRibuanInput(x)));
+  };
+  const urutUk = arr => arr.sort((a, b) => { const ia = UK_UMUM.indexOf(a), ib = UK_UMUM.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || (num(a) - num(b)) || (a < b ? -1 : 1); });
+  el.querySelector('#jnUk').onchange = () => { simpanNilai(); uk = urutUk($$('#jnUk input:checked', el).map(x => x.value)); gambarHarga(); };
+  el.querySelector('#jnUkTambah').onclick = () => {
+    const i = el.querySelector('#jnUkBaru'), z = i.value.trim().toUpperCase();
+    if (!/^[A-Z0-9]{1,5}$/.test(z)) { toast('Ukuran berisi huruf/angka, maks. 5 karakter.', 'galat'); return; }
+    simpanNilai(); if (uk.indexOf(z) < 0) uk.push(z); i.value = ''; gambarUk(); gambarHarga();
+  };
+  const semua = el.querySelector('#jnIsiSemua');
+  semua.addEventListener('input', () => { formatRibuanInput(semua); $$('#jnHarga [data-k="h"]', el).forEach(x => { x.value = semua.value; }); });
+  const kirim = (btn, aktif) => denganTombol(btn, async () => {
+    simpanNilai();
+    const harga = {}, min = {};
+    uk.forEach(u => { const n = nilai[u] || {}; if (n.h) harga[u] = angkaInput({ value: n.h }); if (n.min !== '' && n.min !== undefined) min[u] = num(n.min); });
+    if (aktif) {
+      const perlu = uk.filter(u => !harga[u] && !(hargaLama(u).h > 0));
+      if (perlu.length) throw { message: 'Isi harga jual ukuran ' + perlu.join(', ') + '.' };
+    }
+    const d = { kode: j ? j.kode : '', nama: el.querySelector('#jnNama').value.trim(), kelompok: el.querySelector('#jnKel').value.trim(), ukuran: uk, harga: harga, min: min, aktif: aktif };
+    const hp = el.querySelector('#jnHpp'); if (hp && hp.value) d.hpp = angkaInput(hp);
+    const r = await server('simpanJenis', d, kunci());
+    terima(r);
+    m.tutup();
+    toast(r.pesan || 'Tersimpan.');
+    if (setelah) setelah(r.kode, aktif);
+  }).catch(() => { });
+  el.querySelector('#jnSimpan').onclick = e => { if (!el.querySelector('#jnNama').value.trim()) { toast('Nama jenis wajib diisi.', 'galat'); return; } if (!uk.length) { toast('Pilih minimal satu ukuran.', 'galat'); return; } kirim(e.currentTarget, true); };
+  const mati = el.querySelector('#jnMati');
+  if (mati) mati.onclick = e => { const b = e.currentTarget; konfirmasi(`Nonaktifkan <b>${esc(j.nama)}</b>? Jenis ini disembunyikan dari pesanan & stok. Hanya bisa bila stoknya 0 dan tidak ada di pesanan berjalan. Data lama tetap tersimpan.`, { ok: 'Nonaktifkan', ikon: 'visibility_off' }).then(y => { if (y) kirim(b, false); }); };
+  gambarUk(); gambarHarga();
+  setTimeout(() => { const f = el.querySelector(baru ? '#jnNama' : '#jnHarga [data-k="h"]'); if (f) f.focus(); }, 60);
+}
+
+// ==================================================================
 // 22. LAYAR PENGATURAN
 // ==================================================================
 const GRUP_SET = [
@@ -3493,11 +3655,11 @@ function setWarna(isi) {
 function setHarga(isi) {
   const keu = bisa('keuangan');
   const ui = S.ui.pengaturan;
-  ui.hkat = ui.hkat || 'DWS';
+  ui.hkat = katAman(ui.hkat || 'DWS');
   const uk = S.kat[ui.hkat].ukuran;
   const contoh = u => S.sku[`${ui.hkat}-01-${u}`] || {};
-  isi.innerHTML = `<div class="kartu mb-2"><div class="kartu-kepala"><div><h3>${ic('sell', 'warna-primer')}Harga, HPP & stok minimum per ukuran</h3><p>Nilai diterapkan ke seluruh warna pada kategori & ukuran tersebut. Ukuran jarang laku dapat diberi stok minimum lebih rendah.</p></div>
-      <div class="tab-bar terang" id="hgKat">${Object.keys(S.kat).map(k => `<button type="button" data-k="${k}" class="${ui.hkat === k ? 'aktif' : ''}">${esc(S.kat[k].nama)}</button>`).join('')}</div></div>
+  isi.innerHTML = `${kartuJenis()}<div class="kartu mb-2"><div class="kartu-kepala"><div><h3>${ic('sell', 'warna-primer')}Harga, HPP & stok minimum per ukuran</h3><p>Nilai diterapkan ke seluruh warna pada jenis & ukuran tersebut. Ukuran jarang laku dapat diberi stok minimum lebih rendah.</p></div></div>
+      <div class="mb-2">${pemilihKat('hgKat', ui.hkat)}</div>
     <div class="tabel-wrap"><table class="tabel"><thead><tr><th>Ukuran</th><th>Harga jual</th>${keu ? '<th>HPP awal / rata-rata</th>' : ''}<th>Stok minimum</th></tr></thead><tbody>
       ${uk.map(u => `<tr data-u="${u}"><td><b>${u}</b></td><td><div class="input-rp"><input data-k="harga" inputmode="numeric" value="${num(contoh(u).h).toLocaleString('id-ID')}"></div></td>${keu ? `<td><div class="input-rp"><input data-k="hpp" inputmode="numeric" placeholder="biarkan" value=""></div></td>` : ''}<td><input data-k="min" type="number" min="0" value="${num(contoh(u).min)}" style="max-width:120px"></td></tr>`).join('')}</tbody></table></div>
     <p class="mini redup mt-1">${keu ? 'HPP diisi hanya untuk menetapkan HPP awal; setelah batch selesai, HPP dihitung otomatis (rata-rata tertimbang).' : ''}</p>
@@ -3506,7 +3668,10 @@ function setHarga(isi) {
       <div class="form-grid tiga"><div class="field"><label for="hsWarna">Warna</label><select id="hsWarna">${S.warna.map(w => `<option value="${w.no}">${w.no} ${esc(w.nama)}</option>`).join('')}</select></div></div>
       <div id="hsTabel" class="mt-2"></div></div>`;
   isi.querySelectorAll('[data-k="harga"], [data-k="hpp"]').forEach(x => x.addEventListener('input', () => formatRibuanInput(x)));
-  isi.querySelector('#hgKat').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { ui.hkat = b.dataset.k; setHarga(isi); } };
+  ikatPemilihKat(isi.querySelector('#hgKat'), k => { ui.hkat = k; setHarga(isi); });
+  const jb = isi.querySelector('#jnBaru');
+  if (jb) jb.onclick = () => formJenis(null, kd => { if (S.kat[kd]) ui.hkat = kd; setHarga(isi); });
+  $$('[data-jenis]', isi).forEach(b => b.onclick = () => formJenis(b.dataset.jenis, kd => { if (S.kat[kd]) ui.hkat = kd; setHarga(isi); }));
   isi.querySelector('#hgSimpan').onclick = e => {
     const rows = [];
     $$('tr[data-u]', isi).forEach(tr => {
@@ -3517,7 +3682,7 @@ function setHarga(isi) {
   };
   const hs = () => {
     const w = isi.querySelector('#hsWarna').value;
-    const ids = []; Object.keys(S.kat).forEach(k => S.kat[k].ukuran.forEach(u => ids.push(`${k}-${w}-${u}`)));
+    const ids = S.kat[ui.hkat].ukuran.map(u => `${ui.hkat}-${w}-${u}`);
     isi.querySelector('#hsTabel').innerHTML = `<div class="tabel-wrap"><table class="tabel"><thead><tr><th>SKU</th><th>Harga</th>${keu ? '<th>HPP</th>' : ''}<th>Stok min</th><th>Aktif</th></tr></thead><tbody>${ids.map(id => { const s = S.sku[id] || {}; return `<tr data-s="${id}"><td class="kecil">${esc(id)}</td><td><input data-k="harga" inputmode="numeric" value="${num(s.h)}" style="max-width:130px"></td>${keu ? `<td><input data-k="hpp" inputmode="numeric" value="${num(s.hpp)}" style="max-width:130px"></td>` : ''}<td><input data-k="min" type="number" min="0" value="${num(s.min)}" style="max-width:90px"></td><td><input type="checkbox" data-k="aktif" ${s.a ? 'checked' : ''}></td></tr>`; }).join('')}</tbody></table></div><div class="baris mt-2" style="justify-content:flex-end"><button class="btn btn-primer btn-kecil" id="hsSimpan">${ic('save')} Simpan warna ${w}</button></div>`;
     isi.querySelector('#hsSimpan').onclick = e => {
       const rows = $$('tr[data-s]', isi).map(tr => { const r = { sku: tr.dataset.s, harga: num(tr.querySelector('[data-k="harga"]').value), min: num(tr.querySelector('[data-k="min"]').value), aktif: tr.querySelector('[data-k="aktif"]').checked }; const h = tr.querySelector('[data-k="hpp"]'); if (h) r.hpp = num(h.value); return r; });
