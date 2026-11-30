@@ -1112,7 +1112,7 @@ HAL['pesanan-form'] = {
           <div class="kartu">
             <div class="kartu-kepala"><h3><span class="pill">2</span> Warna & Ukuran</h3>
               <div class="legenda"><span><i style="background:var(--aman)"></i>Aman</span><span><i style="background:var(--tipis)"></i>Menipis</span><span><i style="background:var(--habis)"></i>Habis / produksi</span></div></div>
-            <div class="mb-2">${pemilihKat('fpKat', F.kat)}</div>
+            <div class="mb-2">${pilihKatRingkas('fpKat', F.kat)}</div>
             <div id="fpBlok" class="daftar"></div>
             <div class="baris bungkus mt-2">
               <button class="btn btn-sekunder" id="fpTambahWarna">${ic('add_circle')} Tambah warna</button>
@@ -1135,7 +1135,7 @@ HAL['pesanan-form'] = {
     el.querySelector('#fpCat').oninput = e => { F.catatan = e.target.value; };
     el.querySelector('#fpPelBaru').onclick = () => formPelanggan(null, p => { F.pel = p.id; gambarPelangganForm(); });
     F.kat = katAman(F.kat);
-    ikatPemilihKat(el.querySelector('#fpKat'), k => { F.kat = k; });
+    el.querySelector('#fpKat').onchange = e => { F.kat = e.target.value; };
     el.querySelector('#fpTambahWarna').onclick = () => pilihWarna();
     el.querySelector('#fpCepat').onclick = e => { const b = e.target.closest('[data-w]'); if (b) tambahBlok(F.kat, b.dataset.w); };
   },
@@ -1646,7 +1646,7 @@ function htmlKontrolMatriks() {
   const ui = S.ui.stok;
   const seg = (nama, opsi) => `<div class="tab-bar terang" data-seg="${nama}">${opsi.map(o => `<button type="button" data-v="${o[0]}" class="${ui[nama] === o[0] ? 'aktif' : ''}">${o[1]}</button>`).join('')}</div>`;
   return `<div class="kartu"><div class="baris bungkus mb-2" style="gap:10px">
-      ${pemilihKat('stKat', ui.kat)}
+      ${pilihKatRingkas('stKat', ui.kat)}
       ${seg('lihat', [['tersedia', 'Tersedia'], ['fisik', 'Fisik'], ['cadang', 'Dicadangkan']])}
       ${seg('filter', [['semua', 'Semua'], ['tipis', 'Menipis'], ['habis', 'Habis']])}
       <div class="isi-1" style="min-width:180px"><input type="search" id="stCari" placeholder="Cari warna…" value="${esc(ui.q)}" aria-label="Cari warna"></div></div>
@@ -1655,7 +1655,7 @@ function htmlKontrolMatriks() {
 }
 function ikatMatriks(el) {
   el.querySelectorAll('[data-seg]').forEach(s => s.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; S.ui.stok[s.dataset.seg] = b.dataset.v; s.querySelectorAll('button').forEach(x => x.classList.toggle('aktif', x === b)); gambarMatriks(); });
-  ikatPemilihKat(el.querySelector('#stKat'), k => { S.ui.stok.kat = k; gambarMatriks(); });
+  el.querySelector('#stKat').onchange = e => { S.ui.stok.kat = e.target.value; gambarMatriks(); };
   el.querySelector('#stCari').addEventListener('input', debounce(e => { S.ui.stok.q = e.target.value; gambarMatriks(); }, 120));
   el.querySelector('#stMatriks').onclick = e => { const b = e.target.closest('[data-sku]'); if (b) detailSku(b.dataset.sku); };
 }
@@ -1770,7 +1770,7 @@ function htmlOpname(isi) {
   const penuh = bisa('stok_opname', 'penuh');
   isi.innerHTML = `<div class="kartu mb-2" id="opTunggu"></div>
     <div class="kartu"><div class="kartu-kepala"><div><h3>${ic('fact_check', 'warna-primer')}Input hitung fisik</h3><p>Isi hanya sel yang dihitung. Kosong = dilewati. Angka abu-abu = stok fisik sistem.</p></div>
-      ${pemilihKat('opKat', ui.okat)}</div>
+      ${pilihKatRingkas('opKat', ui.okat)}</div>
       <input type="search" id="opCari" placeholder="Saring warna…" class="mb-2">
       <div class="tabel-wrap" style="max-height:60vh" id="opMatriks"></div>
       <div class="form-grid dua mt-2"><div class="field"><label for="opAlasan">Alasan / catatan opname</label><input id="opAlasan" value="Stok opname ${isoHari()}"></div>
@@ -1782,7 +1782,7 @@ function htmlOpname(isi) {
   };
   gambar();
   gambarOpnameTunggu();
-  ikatPemilihKat(isi.querySelector('#opKat'), k => { ui.okat = k; gambar(); });
+  isi.querySelector('#opKat').onchange = e => { ui.okat = e.target.value; gambar(); };
   isi.querySelector('#opCari').addEventListener('input', debounce(gambar, 150));
   isi.querySelector('#opMatriks').addEventListener('input', e => { const s = e.target.dataset.sku; if (!s) return; if (e.target.value === '') delete nilaiOp[s]; else nilaiOp[s] = num(e.target.value); });
   const k = kunci();
@@ -3270,7 +3270,10 @@ const CSS_JENIS = `.pilih-kat{display:grid;gap:6px}.pilih-kat .pk-var{background
 .jenis-grup+.jenis-grup{margin-top:10px}.jenis-baris{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px dashed var(--kaca-garis)}
 .jenis-baris:first-of-type{border-top:0}.jenis-baris .isi-1{min-width:0}.jenis-uk{display:flex;flex-wrap:wrap;gap:6px}
 .jenis-uk label{display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border:1px solid var(--kaca-garis);border-radius:999px;cursor:pointer;font-weight:700;font-size:12.5px;min-height:36px}
-.jenis-uk label:has(input:checked){background:var(--grad-primer);color:#fff;border-color:transparent}.jenis-uk input{accent-color:#fff}`;
+.jenis-uk label:has(input:checked){background:var(--grad-primer);color:#fff;border-color:transparent}.jenis-uk input{accent-color:#fff}
+.pk-ringkas{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%}.pk-ringkas>span{font-size:12px;font-weight:700;color:var(--teks-redup,#64748B);white-space:nowrap}
+.pk-ringkas select{min-width:230px;max-width:100%;min-height:42px;font-weight:700;border-radius:12px}
+@media (max-width:600px){.pk-ringkas{display:flex;width:100%}.pk-ringkas select{flex:1;min-width:0}}`;
 (function () { try { if (!document.getElementById('cssJenis')) document.head.insertAdjacentHTML('beforeend', `<style id="cssJenis">${CSS_JENIS}</style>`); } catch (e) { } })();
 
 /** Jenis aktif dikelompokkan sesuai urutan. [{ kel, kode: [...] }] */
@@ -3413,6 +3416,11 @@ function formJenis(kode, setelah) {
   if (mati) mati.onclick = e => { const b = e.currentTarget; konfirmasi(`Nonaktifkan <b>${esc(j.nama)}</b>? Jenis ini disembunyikan dari pesanan & stok. Hanya bisa bila stoknya 0 dan tidak ada di pesanan berjalan. Data lama tetap tersimpan.`, { ok: 'Nonaktifkan', ikon: 'visibility_off' }).then(y => { if (y) kirim(b, false); }); };
   gambarUk(); gambarHarga();
   setTimeout(() => { const f = el.querySelector(baru ? '#jnNama' : '#jnHarga [data-k="h"]'); if (f) f.focus(); }, 60);
+}
+
+/** Pemilih jenis ringkas (satu dropdown berkelompok) — dipakai halaman Stok agar tetap rapi walau banyak jenis aktif. */
+function pilihKatRingkas(id, aktif) {
+  return `<label class="pk-ringkas" for="${id}"><span>${ic('checkroom')} Jenis</span><select id="${id}" aria-label="Pilih jenis kaos">${opsiKat(katAman(aktif))}</select></label>`;
 }
 
 // ==================================================================
