@@ -402,7 +402,8 @@ function terapkanMerek() {
   const logo = logoUsaha(p);
   const ikonBawaan = ic('checkroom', 'isi');
   $('#loginLogo').innerHTML = logo ? `<img src="${esc(logo)}" alt="Logo ${esc(nama)}" referrerpolicy="no-referrer" style="object-fit:contain;background:#fff">` : `<span class="ms isi" style="font-size:34px">checkroom</span>`;
-  $('#sbLogo').innerHTML = logo ? `<img src="${esc(logo)}" alt="Logo ${esc(nama)}" referrerpolicy="no-referrer" style="object-fit:contain;background:#fff">` : ikonBawaan;
+  $('#sbLogo').innerHTML = logo ? `<img src="${esc(logo)}" alt="Logo ${esc(nama)}" referrerpolicy="no-referrer" style="object-fit:contain">` : ikonBawaan;
+  $('#sbLogo').classList.toggle('ada-logo', !!logo);
 }
 
 function tampilkanLogin(pesan) {
@@ -1019,7 +1020,7 @@ function saringPesanan(f) {
 }
 HAL.pesanan = {
   render() {
-    const ui = S.ui.pesanan = S.ui.pesanan || { filter: 'aktif', q: '', batas: 60 };
+    const ui = S.ui.pesanan = Object.assign({ filter: 'aktif', q: '', batas: 60 }, S.ui.pesanan || {});
     return `<div class="judul-hal"><div><h1>${ic('shopping_bag', 'warna-primer')}Pesanan</h1><p>Semua pesanan pelanggan, status, dan pembayaran</p></div>
         <div class="kumpulan-btn">${bisa('pesanan', 'penuh') ? `<button class="btn btn-sekunder" id="btnPelBaru">${ic('person_add')} Pelanggan</button><button class="btn btn-primer" data-aksi="pesanan-baru">${ic('add')} Pesanan Baru</button>` : ''}</div></div>
       <div class="kartu">
@@ -3317,7 +3318,8 @@ function kecilkanLogo(file) {
           ctx.drawImage(img, 0, 0, c.width, c.height);
           return c.toDataURL(jenis, mutu);
         };
-        const opsi = [[360, 'image/png'], [360, 'image/webp', .9], [280, 'image/png'], [280, 'image/webp', .85], [280, 'image/jpeg', .85], [200, 'image/webp', .8], [200, 'image/jpeg', .8], [160, 'image/jpeg', .75]];
+        // PNG/WEBP dicoba lebih dulu agar latar transparan tetap terjaga; JPG (latar putih) hanya cadangan terakhir.
+        const opsi = [[360, 'image/png'], [360, 'image/webp', .9], [280, 'image/png'], [280, 'image/webp', .85], [200, 'image/png'], [200, 'image/webp', .8], [160, 'image/png'], [160, 'image/webp', .75], [120, 'image/webp', .7], [280, 'image/jpeg', .85], [200, 'image/jpeg', .8], [160, 'image/jpeg', .75]];
         for (const o of opsi) { const d = coba(o[0], o[1], o[2]); if (d.length <= 46000 && d.indexOf('data:' + o[1]) === 0) { res(d); return; } }
         rej({ message: 'Logo terlalu detail untuk disimpan. Gunakan gambar yang lebih sederhana.' });
       };

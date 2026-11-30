@@ -123,6 +123,9 @@ a { color: var(--primer); }
 .sidebar .merek { display: flex; align-items: center; gap: 12px; padding: 4px 10px 22px; }
 .logo-kotak { width: 42px; height: 42px; border-radius: 12px; background: rgba(255, 255, 255, .18); display: grid; place-items: center; overflow: hidden; flex: none; }
 .logo-kotak img { width: 100%; height: 100%; object-fit: cover; }
+.sidebar .logo-kotak.ada-logo { background: transparent; border-radius: 0; }
+.sidebar .nav-sisi { scrollbar-width: none; -ms-overflow-style: none; }
+.sidebar .nav-sisi::-webkit-scrollbar { display: none; }
 .merek b { display: block; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
 .merek small { font-size: 11px; letter-spacing: .12em; opacity: .85; font-weight: 600; }
 .nav-sisi { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; flex: 1; }
